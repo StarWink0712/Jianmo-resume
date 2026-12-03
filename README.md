@@ -1,163 +1,99 @@
 # 简墨 Jianmo Resume
 
-**简墨（Jianmo Resume）是一款免费开源、在本机运行的简历编辑与管理工具。** 启动后，在浏览器中按模块填写教育背景、工作经历、项目和技能等内容，即可通过 LaTeX 生成排版整齐的简历，无需编写 LaTeX 代码。支持中文、英文及中英混合排版，点击“保存并预览”查看排版效果，确认后导出无水印 PDF。
+本地简历编辑器，支持中文、英文及混合排版，预览并导出无水印 PDF。无需账号，内容和 PDF 均在本机保存、处理。
 
-你可以从内置的 Java、算法、测试参考简历开始，也可以新建空白简历，自定义模块顺序、主题色、字号、间距和头像。支持同时管理多份简历，从已有简历创建独立副本，为不同岗位调整内容而保留原稿。无需注册账号，内容自动保存到本机，PDF 也在本机编译，不上传简历到云端；通过工程备份可将可编辑的简历迁移到另一台电脑。
-
-**Jianmo Resume is a free, open-source resume editor and manager that runs on your computer.** After starting the app, fill in sections such as education, work experience, projects, and skills in your browser. LaTeX handles the typesetting without requiring you to write LaTeX code. Create Chinese, English, or mixed-language resumes, click **Save & Preview** to check the layout, and export a watermark-free PDF.
-
-Start with a built-in Java, algorithm, or QA reference resume, or create a blank one. Customize section order, colors, font sizes, spacing, and your photo. Keep multiple resumes and duplicate an existing one to tailor it for a different role without changing the original. No account is required: content is saved automatically on your computer, PDFs are compiled locally, and resumes are not uploaded to the cloud. Project backups let you transfer editable resumes to another computer.
-
-[中文](#中文) · [English](#english) · [简历示例 / Examples](#examples)
-
-![简墨编辑器与 PDF 预览 / Editor and PDF preview](docs/images/resume-editor.jpg)
+[启动](#启动) · [版式模板](#版式模板) · [简历示例](#examples) · [English](#english)
 
 <a id="中文"></a>
-## 中文
+## 功能
 
-### 功能
+- 管理多份简历：新建、搜索、复制、重命名和删除。
+- 自由组织模块：教育、实习、项目、技能、获奖、学术、竞赛及自定义内容。
+- 调整模板、主题色、字号、页边距和模块间距，支持头像裁剪。
+- 自动保存，通过 `.resume.zip` 工程备份迁移简历。
 
-- **多份简历**：新建、搜索、复制、重命名和删除，为不同岗位保留独立版本。
-- **自由组织内容**：教育、实习、项目、技能、获奖、学术、竞赛及自定义模块，支持排序和隐藏。
-- **排版与配色**：经典单栏、商务单栏、现代简约和学术多页四种模板；36 种预设主题色、自定义颜色、字号、页边距和模块间距，内置中英文字体。
-- **正文与头像**：加粗、斜体、列表、换行；上传头像后可拖动、缩放、旋转和裁剪。
-- **保存与导出**：自动保存到本机，预览并导出 PDF，通过工程备份迁移简历。
+![编辑器与 PDF 预览](docs/images/resume-editor.jpg)
 
-### 安装与启动
+## 启动
 
-环境：**Windows 11 x64** 或 **macOS Apple Silicon**，需要 Python 3.12+。**无需安装完整 TeX、WSL 或 C++ 工具链。**
+支持 **Windows 11 x64** 和 **macOS Apple Silicon**，需要 **64 位 Python 3.12+** 和 Git。无需完整 TeX、WSL 或 C++ 工具链；Intel Mac 暂不支持。
 
-**Windows**：先安装 64 位 Python 3.12+ 和 Git，再在 PowerShell 执行：
-
-```powershell
+```bash
 git clone https://github.com/StarWink0712/Jianmo-resume.git
 cd Jianmo-resume
+```
+
+**Windows（PowerShell）**
+
+```powershell
 py -3 scripts/bootstrap.py
 ```
 
-首次启动会创建 `.venv`、安装 Python 依赖并准备排版引擎，请联网等待几分钟。以后可离线启动：
+**macOS**
 
-```powershell
-py -3 scripts/bootstrap.py --offline
+```bash
+sh scripts/start-local.sh
 ```
 
-也可使用 `.\scripts\start-local.ps1`。端口被占用时添加 `--port 8775`。保持终端运行，用 Edge 或 Chrome 打开 [http://127.0.0.1:8770/](http://127.0.0.1:8770/)，用完后在终端按 `Ctrl+C` 退出；内嵌浏览器可能不支持文件下载。
+macOS 如未安装 Python，可通过 [Homebrew](https://brew.sh/) 运行 `brew install python`。
 
-如果 Windows 提示 `CreateAppContainerProfile failed: 0x80070005`，或想用当前账户直接编译自己的简历，可用以下命令启动：
+首次启动需联网安装依赖和排版引擎，以后可加 `--offline` 离线启动。端口被占用时加 `--port 8775`。
+
+启动后打开 [http://127.0.0.1:8770/](http://127.0.0.1:8770/)，不要直接打开 `web/index.html`。使用期间保持终端运行，按 `Ctrl+C` 退出；下载文件建议使用 Edge 或 Chrome。
+
+Windows 如遇 `CreateAppContainerProfile failed: 0x80070005`，可在每次启动时加 `--no-sandbox`：
 
 ```powershell
 py -3 scripts/bootstrap.py --no-sandbox
 ```
 
-此参数同时用于首次安装、预览及 PDF 导出。TeX 以当前 Windows 账户的文件和网络权限运行，请只处理可信内容。每次启动都需带上该参数；如果 Python 依赖和引擎包已经缓存，可运行 `py -3 scripts/bootstrap.py --offline --no-sandbox`。如需排查默认模式的权限错误，可单独运行 `py -3 scripts/bootstrap.py --check-appcontainer`。
+此模式以当前 Windows 账户权限运行 TeX，只处理可信简历；依赖已缓存时可同时加 `--offline`。
 
-**macOS：** 支持 Apple Silicon，Intel Mac 尚未支持。
+## 版式模板
 
-如果尚未安装 Python，可通过 [Homebrew](https://brew.sh/) 安装，已有兼容版本可跳过：
+| 模板 | 排版 |
+| --- | --- |
+| 经典单栏 | 居中页眉、章节分隔线 |
+| 商务单栏 | 左对齐、黑白排版，机构与职位分行 |
+| 现代简约 | 主题色姓名、短强调线、章节侧边标记 |
+| 学术多页 | 黑白排版、自然分页、续页姓名及页码 |
 
-```bash
-brew install python
-```
+在“样式设置”中选择模板，切换保留正文、模块顺序和头像。主题色用于经典和现代模板。
 
-拉取项目并启动：
+## 使用
 
-```bash
-git clone https://github.com/StarWink0712/Jianmo-resume.git
-cd Jianmo-resume
-sh scripts/start-local.sh
-```
+1. 编辑内置参考简历，或新建空白简历。
+2. 填写内容；用 `B`、`I`、列表按钮设置格式，`Shift+Enter` 换行。
+3. 点击“保存并预览”，再“导出 PDF”。
 
-首次启动自动安装 Python 依赖，并下载约 **16.2 MB** 的 TeX 引擎包。必要的宏包和字体已随项目提供，不下载完整 TeX；安装后编译简历无需联网。启动后打开 [http://127.0.0.1:8770/](http://127.0.0.1:8770/)。
+参考简历可删除，刷新或重启不会恢复。工程备份通过“导入工程”创建新副本，不覆盖原稿；不支持导入 PDF 或 Word。
 
-以后在项目目录运行 `sh scripts/start-local.sh` 即可。保持终端运行，按 `Ctrl+C` 退出；端口被占用时可用 `sh scripts/start-local.sh --port 8775`，并打开对应端口。
+简历数据位于 `.local-data/`，排版引擎与缓存位于 `.runtime/`。
 
-### 开始使用
+### 简历库
 
-1. 从 Java、算法或测试参考简历开始，也可以新建空白简历。
-2. 填写内容，调整模块、配色和头像。需要投递不同岗位时，点击“创建副本”。
-3. 点击“保存并预览”更新 PDF，确认排版后点击“导出 PDF”。
-
-在“样式设置”中切换版式模板，不改变正文、模块顺序或头像。商务版和学术版使用黑白排版；学术版支持内容自然分页，并显示续页姓名和页码。主题色在经典和现代模板中生效，切换时保留已有颜色设置。
-
-参考简历可以直接编辑或删除，删除后不会自动恢复。正文格式可通过工具栏操作；同一条目内不带列表符号的换行，使用“换行”按钮或 `Shift+Enter`。
-
-**备份与迁移：** 导出 `.resume.zip`，在另一台电脑通过“导入工程”打开，内容、样式和头像会一起保留。导入会创建新副本，不覆盖原稿；不支持导入 PDF 或 Word。简历默认保存在项目的 `.local-data/`，不上传云端。排版引擎和下载缓存位于 `.runtime/`，与简历数据分开存放。
+![简历管理](docs/images/resume-library.jpg)
 
 <a id="examples"></a>
-## 简历示例 / Examples
+## 简历示例
 
-内置三份可编辑参考简历。点击预览查看 PDF，工程文件可通过“导入工程”使用。
+以下内容均为虚构，点击图片查看 PDF，工程文件可直接导入。
 
-Three editable reference resumes are included. Click a preview to view its PDF, or import a project file in the app.
-
-| Java 开发 / Java Backend | 算法工程师 / Algorithm Engineer | 测试工程师 / QA Engineer |
+| Java 开发 | 算法工程师 | 测试工程师 |
 | --- | --- | --- |
 | [![Java 简历预览](examples/previews/java-developer.png)](examples/previews/java-developer.pdf) | [![算法简历预览](examples/previews/algorithm-engineer.png)](examples/previews/algorithm-engineer.pdf) | [![测试简历预览](examples/previews/test-engineer.png)](examples/previews/test-engineer.pdf) |
-| Spring Boot · MySQL · Redis · RPC | 推荐与检索 / Recommendation & Retrieval | 接口与自动化测试 / API & Automation |
-| [PDF](examples/previews/java-developer.pdf) · [工程 / Project](examples/backups/java-developer.resume.zip) | [PDF](examples/previews/algorithm-engineer.pdf) · [工程 / Project](examples/backups/algorithm-engineer.resume.zip) | [PDF](examples/previews/test-engineer.pdf) · [工程 / Project](examples/backups/test-engineer.resume.zip) |
-
-### 简历管理 / Resume Library
-
-![简历管理 / Resume library](docs/images/resume-library.jpg)
+| [工程文件](examples/backups/java-developer.resume.zip) | [工程文件](examples/backups/algorithm-engineer.resume.zip) | [工程文件](examples/backups/test-engineer.resume.zip) |
 
 <a id="english"></a>
 ## English
 
-### Features
+A local resume editor with Chinese, English, and mixed-language typesetting. It saves content locally and exports watermark-free PDFs without an account.
 
-- **Multiple resumes:** create, search, duplicate, rename, and delete versions for different roles.
-- **Flexible sections:** education, experience, projects, skills, awards, publications, competitions, and custom sections; reorder or hide as needed.
-- **Layouts and styling:** classic, business, modern, and academic CV templates; 36 preset colors, a color picker, font sizes, page margins, and section spacing, with bundled Chinese and Latin fonts.
-- **Text and photos:** bold, italic, lists, line breaks, and photo cropping with pan, zoom, and rotation.
-- **Local saving and export:** autosave on your computer, preview and export PDFs, and transfer resumes using project backups.
+Requirements: Windows 11 x64 or macOS Apple Silicon, 64-bit Python 3.12+, and Git. Clone the repository and use the Windows or macOS command above. The first launch needs internet access; add `--offline` for later offline launches.
 
-### Install and Run
+Open [http://127.0.0.1:8770/](http://127.0.0.1:8770/), not the HTML file. Keep the terminal running. On Windows, `--no-sandbox` runs TeX with your account's permissions; use it only for trusted content and include it on each launch.
 
-Requirements: **Windows 11 x64** or **macOS Apple Silicon**, with 64-bit Python 3.12+. No full TeX distribution, WSL, or compiler toolchain is needed.
-
-**Windows:** install 64-bit Python 3.12+ and Git, then run in PowerShell:
-
-```powershell
-git clone https://github.com/StarWink0712/Jianmo-resume.git
-cd Jianmo-resume
-py -3 scripts/bootstrap.py
-```
-
-The first launch creates `.venv`, installs Python dependencies, and prepares the typesetting engine. Stay online and allow a few minutes. For subsequent offline launches, run `py -3 scripts/bootstrap.py --offline` from the project directory. Alternatively, use `.\scripts\start-local.ps1`. Add `--port 8775` if the default port is occupied. Open [http://127.0.0.1:8770/](http://127.0.0.1:8770/) in Edge or Chrome; embedded browsers may block downloads. Keep the terminal open and press `Ctrl+C` to stop.
-
-For trusted local documents, start with `py -3 scripts/bootstrap.py --no-sandbox` to install and run TeX with your Windows account's file and network permissions. Include the flag on each launch. Add `--offline` when dependencies and engine archives are already available.
-
-**macOS:** Apple Silicon is supported. Intel Macs are not yet supported.
-
-If Python is not installed, install it with [Homebrew](https://brew.sh/). Skip this if you already have a compatible version:
-
-```bash
-brew install python
-```
-
-Clone and start:
-
-```bash
-git clone https://github.com/StarWink0712/Jianmo-resume.git
-cd Jianmo-resume
-sh scripts/start-local.sh
-```
-
-The first launch installs Python dependencies and downloads approximately **16.2 MB** of TeX engine packages. Required TeX support files and fonts are included with the project; a full TeX installation is not downloaded. Once installed, resume compilation works offline. Open [http://127.0.0.1:8770/](http://127.0.0.1:8770/).
-
-Run `sh scripts/start-local.sh` for subsequent launches. Keep the terminal running; press `Ctrl+C` to stop. If the port is occupied, use `sh scripts/start-local.sh --port 8775` and open the matching address.
-
-### Get Started
-
-1. Choose a Java, algorithm, or QA reference resume, or create a blank one.
-2. Edit the content, sections, colors, and photo. Use **创建副本 (Create Copy)** to tailor a separate version for another role.
-3. Click **保存并预览 (Save & Preview)** to update the PDF, then **导出 PDF (Export PDF)** when it is ready.
-
-Choose a layout in **样式设置 (Style Settings)** without changing content, section order, or the photo. Business and academic layouts use black-and-white styling. The academic layout flows across pages and adds a name header on continuation pages and page numbers. Classic and modern layouts use the saved theme color; switching layouts preserves that setting.
-
-References can be edited or deleted and will not reappear automatically. Use the formatting toolbar for body text, and **换行 (Line Break)** or `Shift+Enter` for a line break without a bullet.
-
-**Backup and transfer:** export a `.resume.zip` file and open it with **导入工程 (Import Project)** on another computer. Content, styles, and the photo are preserved in a new copy. PDF and Word imports are not supported. Resumes are stored in the project's `.local-data/` directory, not uploaded to the cloud.
+Choose classic, business, modern, or academic layouts in **样式设置**. Click **保存并预览** to update the PDF, then **导出 PDF**. Export a `.resume.zip` backup and use **导入工程** to import it as a new copy. PDF and Word imports are not supported.
 
 ## 许可证 / License
 
