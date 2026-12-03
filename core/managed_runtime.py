@@ -1,32 +1,39 @@
-"""Platform-specific runtime validation, with no eager native imports."""
+"""Locate the local TeX runtime."""
 
+import json
 from pathlib import Path
 
-from core.runtime_manifest import digest, plain_path
 from platform_adapters.detect import platform_key
 
 
-def verify_runtime(root, *, no_sandbox=False):
-    if platform_key() == 'windows-x64':
-        from scripts.install_windows_runtime import runtime_identity, verify
-        return verify(plain_path(root), runtime_identity(no_sandbox=no_sandbox), no_sandbox=no_sandbox)
-    from experiments.m1.managed import verify
-    return verify(root)
+RUNTIME_ROOT = Path(__file__).resolve().parents[1] / '.runtime'
 
 
 def compiler_manifest(root):
-    if platform_key() == 'windows-x64':
-        root = plain_path(root)
-        return {'platform': 'windows-x64', 'runtime_root': str(root), 'tex_root': str(root / 'tex'),
-                'engine': str(root / 'tex/bin/xelatex.exe'), 'driver': str(root / 'tex/bin/xdvipdfmx.exe'),
-                'fonts_root': str(root / 'tex/fonts'), 'isolated': True}
-    from experiments.m1.managed import compiler_manifest as macos_manifest
-    return macos_manifest(root)
+    root = Path(root).resolve()
+    key = platform_key()
+    extension = '.exe' if key == 'windows-x64' else ''
+    return {'platform': key, 'runtime_root': str(root), 'tex_root': str(root / 'tex'),
+            'engine': str(root / ('tex/bin/xelatex' + extension)),
+            'driver': str(root / ('tex/bin/xdvipdfmx' + extension)),
+            'fonts_root': str(root / 'tex/fonts'), 'isolated': True}
 
 
-def default_runtime():
-    root = Path(__file__).resolve().parents[1]
-    if platform_key() == 'windows-x64':
-        from core.runtime_install import current_release
-        return current_release(root / '.m1-build/windows-install', 'windows-x64')
-    return root / '.m1-build/local-install/current'
+def verify_runtime(root):
+    root = Path(root).resolve()
+    manifest = json.loads((root / 'runtime.json').read_text(encoding='utf-8'))
+    if manifest.get('schema') != 1 or manifest.get('platform') != platform_key():
+        raise ValueError('运行环境与当前系统不匹配，请重新安装。')
+    paths = compiler_manifest(root)
+    for path in (paths['engine'], paths['driver'], root / 'tex/formats/xelatex.fmt',
+                 root / 'tex/cmaps/Adobe-GB1-UCS2'):
+        if not Path(path).is_file():
+            raise ValueError('运行环境文件缺失，请重新安装。')
+    return manifest
+
+
+def default_runtime(*, no_sandbox=False):
+    from core.runtime_install import current_release
+    key = platform_key()
+    directory = 'windows-local' if no_sandbox else key
+    return current_release(RUNTIME_ROOT / directory, key)

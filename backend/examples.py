@@ -1,5 +1,5 @@
 """Bundled fictional resume content, independent of any user's database."""
-from scripts.check_contracts import ROOT, read_json
+from core.contracts import ROOT, read_json
 
 
 EXAMPLES = {

@@ -1,6 +1,5 @@
 import copy
 from datetime import datetime, timezone
-import hashlib
 import io
 import uuid
 import warnings
@@ -8,9 +7,9 @@ import warnings
 from PIL import Image, ImageOps
 
 from backend.examples import EXAMPLES, example_document
-from experiments.m1.render import normalized_avatar, RenderError
-from experiments.m1.style import STYLE_CONFIG
-from scripts.check_contracts import attachment_path, build_case, cases, validate_resume
+from core.render import normalized_avatar, RenderError
+from core.style import STYLE_CONFIG
+from core.contracts import attachment_path, build_case, cases, validate_resume
 
 
 MAX_AVATAR_UPLOAD_BYTES = 1_000_000
@@ -43,7 +42,7 @@ def validate(document, assets=None):
         try:
             normalized_avatar(document, assets)
         except (RenderError, ValueError) as error:
-            raise AppError(422, 'invalid_avatar', '头像内容、尺寸或校验信息不正确。') from error
+            raise AppError(422, 'invalid_avatar', '头像内容或尺寸不正确。') from error
 
 
 def title(value):
@@ -110,6 +109,6 @@ def decode_avatar(content):
             # Bound the stored artifact without imposing another upload size/dimension rule.
             # A metadata-free 1024x1024 RGB PNG fits the existing 5 MiB backup contract.
             return {'id': identifier('asset'), 'media_type': 'image/png', 'byte_size': len(data),
-                    'sha256': hashlib.sha256(data).hexdigest(), 'width_px': clean.width, 'height_px': clean.height}, data
+                    'width_px': clean.width, 'height_px': clean.height}, data
     except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
         raise AppError(422, 'invalid_avatar', '图片无法安全读取，请使用有效的 JPG、JPEG 或 PNG 文件。') from error

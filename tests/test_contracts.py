@@ -3,7 +3,7 @@ import unittest
 
 from jsonschema import Draft202012Validator
 
-from scripts.check_contracts import (
+from core.contracts import (
     BACKUP_SCHEMA,
     RESUME_SCHEMA,
     build_case,

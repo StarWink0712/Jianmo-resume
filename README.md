@@ -19,13 +19,13 @@ Start with a built-in Java, algorithm, or QA reference resume, or create a blank
 
 - **多份简历**：新建、搜索、复制、重命名和删除，为不同岗位保留独立版本。
 - **自由组织内容**：教育、实习、项目、技能、获奖、学术、竞赛及自定义模块，支持排序和隐藏。
-- **排版与配色**：36 种预设主题色、自定义颜色、字号、页边距和模块间距；内置中英文字体。
+- **排版与配色**：经典单栏、商务单栏、现代简约和学术多页四种模板；36 种预设主题色、自定义颜色、字号、页边距和模块间距，内置中英文字体。
 - **正文与头像**：加粗、斜体、列表、换行；上传头像后可拖动、缩放、旋转和裁剪。
 - **保存与导出**：自动保存到本机，预览并导出 PDF，通过工程备份迁移简历。
 
 ### 安装与启动
 
-环境：**Windows 11 x64**（测试用是 Python 3.12.6 x64）或 **macOS Apple Silicon**（Python 3.12+）。**无需安装完整 TeX、WSL 或 C++ 工具链。**
+环境：**Windows 11 x64** 或 **macOS Apple Silicon**，需要 Python 3.12+。**无需安装完整 TeX、WSL 或 C++ 工具链。**
 
 **Windows**：先安装 64 位 Python 3.12+ 和 Git，再在 PowerShell 执行：
 
@@ -35,8 +35,11 @@ cd Jianmo-resume
 py -3 scripts/bootstrap.py
 ```
 
-首次启动会自动创建 `.venv`、安装 Python 依赖、准备编译引擎并执行 PDF 自检，初次启动会下载23MB左右的Python和tex依赖，请联网等待几分钟。以后在项目目录运行以下命令即可离线启动：
-也可以用ai帮你写一个启动脚本放到桌面，这样点击即可启动
+首次启动会创建 `.venv`、安装 Python 依赖并准备排版引擎，请联网等待几分钟。以后可离线启动：
+
+```powershell
+py -3 scripts/bootstrap.py --offline
+```
 
 也可使用 `.\scripts\start-local.ps1`。端口被占用时添加 `--port 8775`。保持终端运行，用 Edge 或 Chrome 打开 [http://127.0.0.1:8770/](http://127.0.0.1:8770/)，用完后在终端按 `Ctrl+C` 退出；内嵌浏览器可能不支持文件下载。
 
@@ -48,7 +51,7 @@ py -3 scripts/bootstrap.py --no-sandbox
 
 此参数同时用于首次安装、预览及 PDF 导出。TeX 以当前 Windows 账户的文件和网络权限运行，请只处理可信内容。每次启动都需带上该参数；如果 Python 依赖和引擎包已经缓存，可运行 `py -3 scripts/bootstrap.py --offline --no-sandbox`。如需排查默认模式的权限错误，可单独运行 `py -3 scripts/bootstrap.py --check-appcontainer`。
 
-**macOS：** 实测 macOS 26.5.2、Python 3.14.8。Intel Mac 尚未支持。
+**macOS：** 支持 Apple Silicon，Intel Mac 尚未支持。
 
 如果尚未安装 Python，可通过 [Homebrew](https://brew.sh/) 安装，已有兼容版本可跳过：
 
@@ -74,9 +77,11 @@ sh scripts/start-local.sh
 2. 填写内容，调整模块、配色和头像。需要投递不同岗位时，点击“创建副本”。
 3. 点击“保存并预览”更新 PDF，确认排版后点击“导出 PDF”。
 
+在“样式设置”中切换版式模板，不改变正文、模块顺序或头像。商务版和学术版使用黑白排版；学术版支持内容自然分页，并显示续页姓名和页码。主题色在经典和现代模板中生效，切换时保留已有颜色设置。
+
 参考简历可以直接编辑或删除，删除后不会自动恢复。正文格式可通过工具栏操作；同一条目内不带列表符号的换行，使用“换行”按钮或 `Shift+Enter`。
 
-**备份与迁移：** 导出 `.resume.zip`，在另一台电脑通过“导入工程”打开，内容、样式和头像会一起保留。导入会创建新副本，不覆盖原稿；不支持导入 PDF 或 Word。简历默认保存在项目的 `.local-data/`，不上传云端。
+**备份与迁移：** 导出 `.resume.zip`，在另一台电脑通过“导入工程”打开，内容、样式和头像会一起保留。导入会创建新副本，不覆盖原稿；不支持导入 PDF 或 Word。简历默认保存在项目的 `.local-data/`，不上传云端。排版引擎和下载缓存位于 `.runtime/`，与简历数据分开存放。
 
 <a id="examples"></a>
 ## 简历示例 / Examples
@@ -102,13 +107,13 @@ Three editable reference resumes are included. Click a preview to view its PDF, 
 
 - **Multiple resumes:** create, search, duplicate, rename, and delete versions for different roles.
 - **Flexible sections:** education, experience, projects, skills, awards, publications, competitions, and custom sections; reorder or hide as needed.
-- **Custom styling:** 36 preset colors, a color picker, font sizes, page margins, and section spacing, with bundled Chinese and Latin fonts.
+- **Layouts and styling:** classic, business, modern, and academic CV templates; 36 preset colors, a color picker, font sizes, page margins, and section spacing, with bundled Chinese and Latin fonts.
 - **Text and photos:** bold, italic, lists, line breaks, and photo cropping with pan, zoom, and rotation.
 - **Local saving and export:** autosave on your computer, preview and export PDFs, and transfer resumes using project backups.
 
 ### Install and Run
 
-Requirements: **Windows 11 x64** (locally verified with Python 3.12.6 x64), or **macOS Apple Silicon** with Python 3.12+. No full TeX distribution, WSL, or compiler toolchain is needed.
+Requirements: **Windows 11 x64** or **macOS Apple Silicon**, with 64-bit Python 3.12+. No full TeX distribution, WSL, or compiler toolchain is needed.
 
 **Windows:** install 64-bit Python 3.12+ and Git, then run in PowerShell:
 
@@ -118,13 +123,11 @@ cd Jianmo-resume
 py -3 scripts/bootstrap.py
 ```
 
-The first launch creates `.venv`, installs Python dependencies, prepares the compiler, and runs PDF checks. Stay online and allow a few minutes. For subsequent offline launches, run `py -3 scripts/bootstrap.py --offline` from the project directory. Alternatively, use `.\scripts\start-local.ps1`. Add `--port 8775` if the default port is occupied. Open [http://127.0.0.1:8770/](http://127.0.0.1:8770/) in Edge or Chrome; embedded browsers may block downloads. Keep the terminal open and press `Ctrl+C` to stop.
-
-The Windows source build has passed native compilation, browser preview, save/restart and backup migration checks on this machine. It downloads 11,755,948 bytes of pinned engine archives, plus Python dependencies, and uses AppContainer, Job Objects and actual DLL hash auditing. See the [Windows application record](work-logs/2026-10-04-windows-application.md) for evidence and remaining platform coverage. Long paths, network drives, Windows ARM64 and Windows 10 are outside the verified scope.
+The first launch creates `.venv`, installs Python dependencies, and prepares the typesetting engine. Stay online and allow a few minutes. For subsequent offline launches, run `py -3 scripts/bootstrap.py --offline` from the project directory. Alternatively, use `.\scripts\start-local.ps1`. Add `--port 8775` if the default port is occupied. Open [http://127.0.0.1:8770/](http://127.0.0.1:8770/) in Edge or Chrome; embedded browsers may block downloads. Keep the terminal open and press `Ctrl+C` to stop.
 
 For trusted local documents, start with `py -3 scripts/bootstrap.py --no-sandbox` to install and run TeX with your Windows account's file and network permissions. Include the flag on each launch. Add `--offline` when dependencies and engine archives are already available.
 
-**macOS:** the current `main` has passed native regression on Apple Silicon, with the macOS baseline updated through the complete candidate validation workflow. Tested on macOS 26.5.2 with Python 3.14.8: fresh-source installation, offline compilation, Chinese/space paths, save/restart recovery, and Chrome preview, PDF/project downloads and backup import. See the [macOS application record](work-logs/2026-10-04-macos-application.md). Intel Macs are not yet supported.
+**macOS:** Apple Silicon is supported. Intel Macs are not yet supported.
 
 If Python is not installed, install it with [Homebrew](https://brew.sh/). Skip this if you already have a compatible version:
 
@@ -149,6 +152,8 @@ Run `sh scripts/start-local.sh` for subsequent launches. Keep the terminal runni
 1. Choose a Java, algorithm, or QA reference resume, or create a blank one.
 2. Edit the content, sections, colors, and photo. Use **创建副本 (Create Copy)** to tailor a separate version for another role.
 3. Click **保存并预览 (Save & Preview)** to update the PDF, then **导出 PDF (Export PDF)** when it is ready.
+
+Choose a layout in **样式设置 (Style Settings)** without changing content, section order, or the photo. Business and academic layouts use black-and-white styling. The academic layout flows across pages and adds a name header on continuation pages and page numbers. Classic and modern layouts use the saved theme color; switching layouts preserves that setting.
 
 References can be edited or deleted and will not reappear automatically. Use the formatting toolbar for body text, and **换行 (Line Break)** or `Shift+Enter` for a line break without a bullet.
 

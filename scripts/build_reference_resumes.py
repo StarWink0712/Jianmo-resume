@@ -2,7 +2,7 @@
 from backend.backup import export_backup
 from backend.domain import validate
 from backend.examples import EXAMPLES, example_document
-from scripts.check_contracts import ROOT
+from core.contracts import ROOT
 
 
 def main():

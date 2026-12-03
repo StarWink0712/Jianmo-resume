@@ -36,7 +36,6 @@ class EditorLayoutTests(unittest.TestCase):
         self.assertIs(actions['parent'], context['parent'])
         self.assertEqual(status['attrs'].get('role'), 'status')
         self.assertIn('workspace-context', context['parent']['attrs']['class'])
-        self.assertFalse(any('prototype-note' in node['attrs'].get('class', '').split() for node in self.page.nodes))
 
     def test_library_keeps_connection_visible_without_editor_controls(self):
         for identifier in ('context', 'context-actions'):
@@ -52,22 +51,39 @@ class EditorLayoutTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for filename in ('index.html', 'app.js', 'style-editor.mjs', 'viewer.js'):
             source = (root / 'web' / filename).read_text()
-            for phrase in ('M2', '开发版', '数据库', '服务端', '真实 PDF', '编译', '96 px/英寸'):
+            for phrase in ('开发版', '数据库', '服务端', '真实 PDF', '编译', '96 px/英寸'):
                 with self.subTest(filename=filename, phrase=phrase):
                     self.assertNotIn(phrase, source)
-        self.assertFalse(any('prototype-badge' in node['attrs'].get('class', '').split()
-                             for node in self.page.nodes))
 
-    def test_safety_warnings_and_accessible_statuses_are_retained(self):
+    def test_errors_and_accessible_statuses_are_retained(self):
         self.assertEqual(self.page.by_id('connection')['parent']['attrs'].get('role'), 'status')
         for identifier in ('save-status', 'preview-status', 'toast'):
             self.assertEqual(self.page.by_id(identifier)['attrs'].get('role'), 'status')
-        for identifier in ('font-warning', 'editor-error', 'pdf-render-error', 'manage-error'):
+        for identifier in ('font-warning', 'editor-error', 'pdf-render-error', 'manage-error', 'delete-error'):
             self.assertEqual(self.page.by_id(identifier)['attrs'].get('role'), 'alert')
         source = (Path(__file__).resolve().parents[1] / 'web/index.html').read_text()
-        for phrase in ('数据仅在本机', '工程备份', '不包含之后的修改', '退出服务后无法保存',
-                       '使用虚构示例', 'Markdown', '草稿'):
+        for phrase in ('工程备份', '使用虚构示例', 'Markdown', '草稿'):
             self.assertIn(phrase, source)
+
+    def test_repeated_explanations_are_removed_but_avatar_limits_remain(self):
+        root = Path(__file__).resolve().parents[1]
+        source = '\n'.join((root / 'web' / name).read_text() for name in
+                           ('index.html', 'app.js', 'style-editor.mjs', 'markdown-editor.mjs'))
+        for phrase in ('个人工作空间', '为不同岗位保留不同版本', '预览与导出的 PDF 内容一致',
+                       '填写个人信息，选填项留空即可', '上方为版式示意', '无需逐项调整',
+                       '缩放预览不影响导出', 'markdown-hint'):
+            self.assertNotIn(phrase, source)
+        avatar = (root / 'web/avatar-model.mjs').read_text()
+        self.assertIn('支持 JPG、JPEG、PNG，原图不超过 1 MB。', avatar)
+
+    def test_delete_confirmation_has_a_named_dialog_and_cancel_action(self):
+        dialog = self.page.by_id('delete-dialog')
+        self.assertEqual(dialog['tag'], 'dialog')
+        self.assertEqual(dialog['attrs']['aria-labelledby'], 'delete-title')
+        self.assertEqual(dialog['attrs']['aria-describedby'], 'delete-warning')
+        self.assertEqual(self.page.by_id('delete-confirm')['attrs']['type'], 'button')
+        self.assertTrue(any(node['attrs'].get('data-close') == 'delete-dialog'
+                            for node in self.page.nodes))
 
 
 if __name__ == '__main__':

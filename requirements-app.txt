@@ -1,4 +1,4 @@
--r requirements-m1.txt
+-r requirements-runtime.txt
 fastapi==0.142.2
 uvicorn==0.54.0
 httpx==0.28.1

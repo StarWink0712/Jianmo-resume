@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -12,7 +11,7 @@ from backend.domain import AppError, clone_resume, decode_avatar, expected, iden
 from backend.store import Store
 from platform_adapters.contracts import LockBusy
 from platform_adapters.detect import get_adapter
-from scripts.check_contracts import attachment_path
+from core.contracts import attachment_path
 
 
 class Service:
@@ -50,7 +49,7 @@ class Service:
 
     def key(self, document):
         value = [document['id'], document['revision'], document['template'], self.compiler.fingerprint]
-        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        return json.dumps(value, sort_keys=True, separators=(',', ':'))
 
     def detail(self, resume_id):
         with self.store.lock:

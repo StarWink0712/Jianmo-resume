@@ -3,15 +3,16 @@
 import io
 import json
 import os
+from contextlib import nullcontext
 from pathlib import Path
 import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from core.runtime_install import current_release, install_release
-from core.runtime_manifest import inventory, safe_relative, unpack_support, verify_inventory
+from core.runtime_manifest import plain_path, safe_relative, unpack_support
 
 
 class RuntimeNamesTests(unittest.TestCase):
@@ -42,20 +43,29 @@ class RuntimeNamesTests(unittest.TestCase):
                     unpack_support(archive, stage, len(members))
                 self.assertFalse((root / 'escape').exists())
 
-    def test_inventory_detects_tampering_and_hardlinks(self):
+    def test_linked_install_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
-            # macOS exposes its temporary directory through /var -> /private/var.
-            # Exercise file tampering below a real directory, not that OS alias.
             root = Path(temporary).resolve()
             path = root / 'engine.exe'
             path.write_bytes(b'one')
-            entries = inventory(root)
-            path.write_bytes(b'two')
-            with self.assertRaises(ValueError):
-                verify_inventory(root, entries)
             os.link(path, root / 'alias')
             with self.assertRaises(ValueError):
-                inventory(root)
+                plain_path(path)
+
+    def test_invalid_current_record_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            prefix = Path(temporary).resolve()
+            pointer = prefix / 'current.json'
+            pointer.write_text(json.dumps({'schema': 1, 'platform': 'test', 'release': '../outside'}))
+            before = pointer.read_bytes()
+            adapter = Mock()
+            adapter.private_directory.side_effect = lambda path: path.mkdir(exist_ok=True)
+            adapter.acquire_lock.return_value = nullcontext()
+            build = Mock()
+            with self.assertRaises(ValueError):
+                install_release(prefix, 'version-1', 'test', adapter, build, Mock())
+            build.assert_not_called()
+            self.assertEqual(pointer.read_bytes(), before)
 
 
 @unittest.skipUnless(sys.platform == 'win32', 'native Windows install leases')
@@ -72,13 +82,14 @@ class RuntimeTransactionTests(unittest.TestCase):
     def build(self, stage):
         self.calls += 1
         (stage / 'engine.exe').write_bytes(b'fixed test engine')
-        (stage / 'runtime.json').write_text(json.dumps({'files': inventory(stage)}), encoding='utf-8')
+        (stage / 'runtime.json').write_text(json.dumps({'version': 'test'}), encoding='utf-8')
 
     def verify(self, root):
-        verify_inventory(root, json.loads((root / 'runtime.json').read_text(encoding='utf-8'))['files'])
+        if not (root / 'engine.exe').is_file():
+            raise ValueError('engine is missing')
 
     def install(self, identity='a', build=None, verify=None):
-        return install_release(self.prefix, identity * 64, 'windows-x64', self.native,
+        return install_release(self.prefix, identity, 'windows-x64', self.native,
                                build or self.build, verify or self.verify)
 
     def test_reuse_verified_release_without_rebuilding(self):
@@ -86,14 +97,6 @@ class RuntimeTransactionTests(unittest.TestCase):
         self.assertEqual(self.install(), first)
         self.assertEqual(self.calls, 1)
         self.assertEqual(current_release(self.prefix, 'windows-x64'), first)
-
-    def test_published_engine_has_a_fresh_file_identity(self):
-        identities = []
-        def build(stage):
-            self.build(stage)
-            identities.append((stage / 'engine.exe').stat().st_ino)
-        release = self.install(build=build)
-        self.assertNotEqual((release / 'engine.exe').stat().st_ino, identities[0])
 
     def test_build_failure_preserves_previous_release(self):
         old = self.install()
@@ -105,7 +108,7 @@ class RuntimeTransactionTests(unittest.TestCase):
             self.install('b', broken)
         self.assertEqual((self.prefix / 'current.json').read_bytes(), previous)
         self.verify(old)
-        self.assertFalse((self.prefix / 'releases' / ('b' * 64)).exists())
+        self.assertFalse((self.prefix / 'releases' / 'b').exists())
 
     def test_native_selftest_failure_cannot_activate(self):
         old = self.install()
@@ -151,7 +154,7 @@ class RuntimeTransactionTests(unittest.TestCase):
 
     def test_corrupt_cached_release_is_not_silently_replaced(self):
         root = self.install()
-        (root / 'engine.exe').write_bytes(b'corrupt')
+        (root / 'engine.exe').unlink()
         with self.assertRaises(ValueError):
             self.install()
         self.assertEqual(self.calls, 1)

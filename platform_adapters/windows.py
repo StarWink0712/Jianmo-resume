@@ -2,7 +2,6 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-import json
 from pathlib import Path
 import shutil
 import socket
@@ -63,9 +62,7 @@ def sandbox_prefix(job, tex_root, extra_read=(), fonts_root=None, name=None):
 @contextmanager
 def compilation(manifest, job):
     from platform_adapters import windows_native as native
-    from platform_adapters.windows_images import ImagePolicy
     from platform_adapters.windows_paths import runtime_alias
-    from core.managed_runtime import verify_runtime
     if _active.get() is not None:
         raise ValueError('Nested Windows compilation is not supported.')
     if 'runtime_root' not in manifest:
@@ -87,16 +84,13 @@ def compilation(manifest, job):
             time.sleep(.1)
     with lease:
         no_sandbox = manifest.get('no_sandbox', False)
-        verify_runtime(root, no_sandbox=no_sandbox)
         native.private_directory(job)
-        lock = json.loads((Path(__file__).resolve().parents[1] / 'runtime/locks/windows-x64.prototype.json').read_text(encoding='utf-8'))
-        policy = ImagePolicy({root / item['target']: item['sha256'] for package in lock['packages'] for item in package['files']})
         try:
             with runtime_alias(root) as mapped, native.compiler_identity(no_sandbox=no_sandbox, stage='简历 PDF 编译') as (sid, text):
                 tex = mapped / 'tex'
                 if text:
                     native.grant_tree(root, text)
-                context = {'root': root, 'tex': tex, 'job': job, 'sid': sid, 'sid_text': text, 'images': policy,
+                context = {'root': root, 'tex': tex, 'job': job, 'sid': sid, 'sid_text': text,
                            'no_sandbox': no_sandbox}
                 token = _active.set(context)
                 try:
@@ -125,4 +119,4 @@ def run_bounded(command, cwd, env, timeout=30, *, log_name='process.log', **unsu
                  'XE_FC_CACHEDIR': './cache', 'TEXMFVAR': '.', 'TEXMFCONFIG': '.', 'TEXMFCACHE': '.',
                  'openin_any': 'p', 'openout_any': 'p', 'shell_escape': 'f'}
     return native.run_in_container(command, cwd, env, context['sid'], timeout=timeout,
-                                   log_name=log_name, image_policy=context['images'], no_sandbox=context['no_sandbox'])
+                                   log_name=log_name, no_sandbox=context['no_sandbox'])

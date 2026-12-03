@@ -145,7 +145,7 @@
       ],
       "properties": {
         "id": {
-          "const": "cn-single-column"
+          "enum": ["cn-single-column", "business-single-column", "modern-single-column", "academic-cv"]
         },
         "version": {
           "const": "0.1.0"
@@ -241,7 +241,6 @@
           "id",
           "media_type",
           "byte_size",
-          "sha256",
           "width_px",
           "height_px"
         ],
@@ -264,8 +263,7 @@
             "maximum": 5242880
           },
           "sha256": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
+            "type": "string"
           },
           "width_px": {
             "type": "integer",

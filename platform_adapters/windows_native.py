@@ -436,7 +436,7 @@ def environment(job, engine):
 
 def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=512 * 1024**2,
                      cpu_seconds=30, output_limit_bytes=64 * 1024**2, log_name='process.log', cancel=None,
-                     image_policy=None, no_sandbox=False):
+                     no_sandbox=False):
     """Create suspended -> assign Job -> resume. Every exit path kills and drains the Job.
 
     Memory uses Windows Job commit accounting (not RSS). Output is sampled across
@@ -458,10 +458,6 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
     job = checked(CreateJob(None, None))
     info, attribute_list, handles = ProcessInfo(), None, []
     attributes_ready = False
-    audit = None
-    if image_policy is not None:
-        from platform_adapters.windows_images import ImageAudit
-        audit = ImageAudit(image_policy, job)
     try:
         limits = ExtendedLimits()
         limits.basic.flags = 0x2000 | 0x200 | 0x4 | 0x8  # kill-on-close, job memory, job time, process count
@@ -487,8 +483,7 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
         inherited = (W.HANDLE * len(handles))(*handles)
         checked(UpdateAttribute(attribute_list, 0, 0x20002, inherited, C.sizeof(inherited), None, None))
         # Disable extension-point injection and remote image loads. Keep the
-        # application-directory search order so pinned CRTs cannot be replaced
-        # by a machine-global version; audit every actual loaded image below.
+        # application-directory search order for the bundled runtime libraries.
         mitigation = C.c_ulonglong((1 << 32) | (1 << 52))
         checked(UpdateAttribute(attribute_list, 0, 0x20007, C.byref(mitigation), C.sizeof(mitigation), None, None))
         startup = StartupInfoEx()
@@ -498,7 +493,7 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
         startup.attributes = C.cast(attribute_list, P)
         block = C.create_unicode_buffer('\0'.join(f'{key}={value}' for key, value in sorted(env.items(), key=lambda item: item[0].upper())) + '\0\0')
         cmdline = C.create_unicode_buffer(subprocess.list2cmdline([str(arg) for arg in command]))
-        checked(CreateProcess(str(command[0]), cmdline, None, None, True, 0x08080404 | (1 if audit else 0),
+        checked(CreateProcess(str(command[0]), cmdline, None, None, True, 0x08080404,
                               block, str(cwd), C.byref(startup), C.byref(info)))
         # Assignment failure must never resume the suspended child.
         checked(AssignJob(job, info.process))
@@ -506,12 +501,7 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
             raise C.WinError(C.get_last_error())
         busy_samples = 0
         while True:
-            if audit:
-                audit.poll(25)
-                if audit.error:
-                    result.update(reason='image_policy', image_error=audit.error)
-                    break
-            waited = Wait(info.process, 0 if audit else 25)
+            waited = Wait(info.process, 25)
             if waited == 0xffffffff:
                 raise C.WinError(C.get_last_error())
             checked(QueryJob(job, 9, C.byref(limits), C.sizeof(limits), None))
@@ -557,11 +547,6 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
                 # Also handles failure before assignment.
                 TerminateProcess(info.process, 1)
                 checked(TerminateJob(job, 1))
-                if audit:
-                    # Consume the initial event even when Job assignment failed.
-                    while audit.poll(0, terminating=True):
-                        pass
-                    audit.drain()
                 if Wait(info.process, 5000) != 0:
                     raise OSError('Compiler process failed to terminate.')
                 accounting = Accounting()
@@ -581,6 +566,4 @@ def run_in_container(command, cwd, env, sid, *, timeout=30, memory_limit_bytes=5
             if attributes_ready:
                 DeleteAttributes(attribute_list)
     result['seconds'] = round(time.monotonic() - started, 6)
-    if audit:
-        result['loaded_images'] = sorted(audit.images.values(), key=lambda item: (item['source'], item['name']))
     return result

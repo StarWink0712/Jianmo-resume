@@ -13,7 +13,7 @@ from backend.domain import AppError, new_resume, validate
 from backend.examples import EXAMPLES, example_document
 from backend.service import Service
 from backend.store import Store
-from scripts.check_contracts import ROOT
+from core.contracts import ROOT
 
 
 class UnusedCompiler:
@@ -77,6 +77,25 @@ class ReferenceResumeTests(unittest.TestCase):
             restarted.store.delete(document['id'], document['revision'])
         restarted.close()
         self.assertEqual(self.service().list(), [])
+
+    def test_all_reference_resumes_are_deletable_through_api_and_stay_deleted(self):
+        origin = 'http://127.0.0.1:8770'
+        app = create_app(self.root, compiler=UnusedCompiler())
+        with TestClient(app, base_url=origin) as client:
+            token = client.get('/api/session', headers={'X-Resume-Bootstrap': '1'}).json()['token']
+            client.headers.update({'X-Resume-Token': token, 'Origin': origin})
+            documents = client.get('/api/resumes').json()
+            self.assertEqual(len(documents), 3)
+            for document in documents:
+                response = client.request('DELETE', '/api/resumes/' + document['id'],
+                                          json={'expected_revision': document['revision']})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(client.get('/api/resumes/' + document['id']).status_code, 404)
+            self.assertEqual(client.get('/api/resumes').json(), [])
+        restarted = create_app(self.root, compiler=UnusedCompiler())
+        with TestClient(restarted, base_url=origin) as client:
+            token = client.get('/api/session', headers={'X-Resume-Bootstrap': '1'}).json()['token']
+            self.assertEqual(client.get('/api/resumes', headers={'X-Resume-Token': token}).json(), [])
 
     def test_failed_initialization_rolls_back_and_retries_on_next_start(self):
         def interrupted():

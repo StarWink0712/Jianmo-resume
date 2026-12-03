@@ -18,7 +18,6 @@ Its original root license is retained as `NotoSans-LICENSE` (SIL OFL 1.1).
 Latin font metadata retains Copyright 2015-2021/2022 Google LLC; the upstream
 license includes the Noto Project Authors notice.
 
-Exact sizes and SHA-256 values are pinned in `experiments/m1/fonts.py`.
 No network or system-font lookup is needed at run time. Do not replace these
 files with fonts installed on the build machine. Package the license and this
 notice along with the fonts. The fonts may be bundled/embedded under the OFL;
@@ -30,7 +29,7 @@ distinct Unicode mappings for ASCII hyphen and non-breaking hyphen, which share
 a glyph in the CJK font. Arrows/math symbols use the bundled CJK files.
 This is a redistributable sans-serif alternative, not Apple's proprietary
 PingFang SC or Avenir Next. Browser antialiasing can differ between platforms;
-font file identity does not guarantee pixel-identical browser rasterization.
+rendering can differ between browsers.
 
 The six files total 35,692,628 bytes. They deliberately remain unmodified fonts
 for shared use by XeTeX and the browser, rather than shipping separate subsets.

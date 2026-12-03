@@ -2,15 +2,12 @@ import {EditHistory, formatMarkdown} from './markdown-model.mjs';
 
 export function mountMarkdownEditor({id, label, value, history = new EditHistory(value), onChange}) {
   const root = document.createElement('div'); root.className = 'markdown-editor body-label';
-  const heading = document.createElement('label'); heading.htmlFor = id; heading.textContent = label;
   const toolbar = document.createElement('div'); toolbar.className = 'markdown-toolbar';
   toolbar.setAttribute('role', 'group'); toolbar.setAttribute('aria-label', `${label}格式工具`);
   const area = document.createElement('textarea'); area.id = id; area.value = value; area.maxLength = 10000;
-  const hint = document.createElement('p'); hint.id = `${id}-hint`; hint.className = 'markdown-hint';
-  hint.textContent = '选中文字设置加粗/斜体；点击“换行”或按 Shift+Enter 可在同一条目内换行，不加黑点。普通 Enter 是 Markdown 软换行，空一行可分段；列表按钮再点可取消。';
-  area.setAttribute('aria-describedby', hint.id);
+  area.setAttribute('aria-label', label);
   const status = document.createElement('p'); status.className = 'markdown-status'; status.setAttribute('role', 'status');
-  root.append(heading, toolbar, area, hint, status);
+  root.append(toolbar, area, status);
   let composing = false, announced = value;
   const snapshot = () => ({text:area.value, start:area.selectionStart, end:area.selectionEnd});
   const controls = new Map();
@@ -49,7 +46,7 @@ export function mountMarkdownEditor({id, label, value, history = new EditHistory
     const control = document.createElement('button'); control.type = 'button'; control.dataset.action = action;
     control.title = title; control.setAttribute('aria-label', name); control.setAttribute('aria-controls', id);
     const icon = document.createElement('span'); icon.textContent = symbol; icon.className = 'markdown-icon'; icon.setAttribute('aria-hidden', 'true');
-    control.append(icon, document.createTextNode(name));
+    control.append(icon);
     control.addEventListener('pointerdown', (event) => { if (event.pointerType === 'mouse' && event.button === 0) event.preventDefault(); });
     control.addEventListener('click', () => run(action)); controls.set(action, control);
     (action === 'undo' || action === 'redo' ? historyControls : toolbar).append(control);

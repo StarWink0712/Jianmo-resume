@@ -7,15 +7,15 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from core.tex_pipeline import compile_tex
+from core.tex_pipeline import compile_tex, generate_format_at
 from platform_adapters import windows
 from platform_adapters.contracts import Capabilities, PlatformUnavailable
 from platform_adapters.detect import get_adapter, platform_key
-from scripts.check_contracts import ROOT
+from core.contracts import ROOT
 
 
 class SharedPlatformTests(unittest.TestCase):
-    def test_production_import_graph_has_no_unix_or_experiment_dependency(self):
+    def test_production_import_graph_has_no_unix_dependency(self):
         result = subprocess.run([sys.executable, 'scripts/check_platform_imports.py'], cwd=ROOT,
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -60,6 +60,26 @@ class SharedPlatformTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'platform'):
             compile_tex('', Path('unused'), {'platform': 'windows-x64'}, adapter=adapter)
         adapter.private_directory.assert_not_called()
+
+    def test_windows_format_setup_preserves_runtime_alias(self):
+        adapter = Mock(KEY='windows-x64')
+        adapter.process_environment.return_value = {}
+        adapter.sandbox_prefix.return_value = []
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            alias = root / 'alias'
+            job = root / 'job'
+            job.mkdir()
+            resolve = Path.resolve
+
+            def resolve_alias(path, *args, **kwargs):
+                return root / 'real-tex' if path == alias else resolve(path, *args, **kwargs)
+
+            with patch.object(Path, 'resolve', resolve_alias), patch('core.tex_pipeline.tex_config', return_value=''):
+                generate_format_at(job, alias, alias / 'bin/xelatex.exe', adapter=adapter)
+            self.assertEqual(adapter.sandbox_prefix.call_args.args[1], alias)
+            environment = adapter.run_bounded.call_args.args[2]
+            self.assertEqual(environment['TEXMFROOT'], str(alias))
 
     def test_stages_share_remaining_wall_budget_and_use_explicit_driver(self):
         adapter = Mock(KEY='darwin-arm64')

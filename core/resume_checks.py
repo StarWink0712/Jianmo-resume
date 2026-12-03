@@ -1,26 +1,11 @@
-"""Pure semantic checks shared by the backend, installer and experiments."""
+"""PDF text checks for visible resume content."""
 
 import unicodedata
 
 from markdown_it import MarkdownIt
 
-from experiments.m1.render import contact_link_text
-from experiments.m1.style import content_only
-
-
-PAGE_TARGETS = {'standard-one-page-target': 1, 'two-page-target': 2}
-
-
-def case_passes(case, result):
-    if not case['valid'] or bool(case.get('render_expectation')):
-        return result.get('rejected', False)
-    return bool(result.get('ok')) and (case['id'] not in PAGE_TARGETS or result.get('pages') == PAGE_TARGETS[case['id']])
-
-
-def benchmark_passes(benchmark):
-    if benchmark['iterations'] < 30:
-        return None
-    return benchmark['pages'] == 2 and benchmark['p95_seconds'] <= benchmark['p95_target_seconds']
+from core.render import contact_link_text
+from core.style import content_only
 
 
 def compact(text):

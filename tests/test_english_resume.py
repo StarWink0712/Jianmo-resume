@@ -5,8 +5,8 @@ import re
 import unittest
 
 from backend.backup import export_backup, import_backup
-from experiments.m1.render import render_resume
-from scripts.check_contracts import validate_resume
+from core.render import render_resume
+from core.contracts import validate_resume
 
 ROOT = Path(__file__).resolve().parents[1]
 

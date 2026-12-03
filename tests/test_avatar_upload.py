@@ -1,4 +1,3 @@
-import hashlib
 import io
 import json
 import subprocess
@@ -8,8 +7,8 @@ from PIL import Image
 
 from backend.domain import AppError, AVATAR_STORED_MAX_EDGE, MAX_AVATAR_UPLOAD_BYTES, MAX_AVATAR_DECODE_PIXELS, decode_avatar
 from backend.backup import export_backup, import_backup
-from experiments.m1.render import normalized_avatar
-from scripts.check_contracts import ROOT, build_case, cases, attachment_path
+from core.render import normalized_avatar
+from core.contracts import ROOT, build_case, cases, attachment_path
 
 
 def picture(fmt='PNG', size=(80, 120), mode='RGB', color='red', **kwargs):
@@ -33,7 +32,6 @@ class AvatarUploadTests(unittest.TestCase):
             content += b'\0' * (MAX_AVATAR_UPLOAD_BYTES - len(content))
             metadata, data = decode_avatar(content)
             self.assertEqual((metadata['width_px'], metadata['height_px']), (80, 120))
-            self.assertEqual(metadata['sha256'], hashlib.sha256(data).hexdigest())
             self.assertEqual(metadata['media_type'], 'image/png')
             self.assertEqual(metadata['byte_size'], len(data))
 
@@ -85,6 +83,6 @@ class AvatarUploadTests(unittest.TestCase):
         metadata = document['attachments'][0]
         path = attachment_path(metadata)
         assets[path] += b'\0' * (MAX_AVATAR_UPLOAD_BYTES + 100 - len(assets[path]))
-        metadata.update(byte_size=len(assets[path]), sha256=hashlib.sha256(assets[path]).hexdigest())
+        metadata.update(byte_size=len(assets[path]))
         self.assertTrue(normalized_avatar(document, assets))
         self.assertEqual(import_backup(export_backup(document, assets)), (document, assets))

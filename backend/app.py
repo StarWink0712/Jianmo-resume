@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.domain import AppError, MAX_AVATAR_UPLOAD_BYTES
 from backend.service import Service
-from scripts.check_contracts import ROOT, read_json
+from core.contracts import ROOT, read_json
 
 
 class Boundary:
@@ -70,7 +70,7 @@ async def fields(request, required, optional=()):
 
 
 def create_app(directory, runtime=None, origin='http://127.0.0.1:8770', compiler=None, seed_examples=True):
-    from experiments.m1.fonts import FONT_FILES, font_media_type, verify_fonts
+    from core.fonts import FONT_FILES, font_media_type, verify_fonts
 
     service = Service(directory, runtime, compiler, seed_examples=seed_examples)
     fonts_root = verify_fonts(getattr(service.compiler, 'fonts_root', ROOT / 'assets/fonts'))
@@ -104,7 +104,7 @@ def create_app(directory, runtime=None, origin='http://127.0.0.1:8770', compiler
               'avatar-model.mjs': ROOT / 'web/avatar-model.mjs',
               'avatar-crop-model.mjs': ROOT / 'web/avatar-crop-model.mjs', 'avatar-crop.mjs': ROOT / 'web/avatar-crop.mjs',
               'style-config.json': ROOT / 'web/style-config.json',
-              'app.css': ROOT / 'web/app.css', 'editor.css': ROOT / 'docs/m0/editor-wireframe.css',
+              'app.css': ROOT / 'web/app.css', 'editor.css': ROOT / 'web/editor.css',
               'pdf.min.mjs': ROOT / 'web/vendor/pdfjs/pdf.min.mjs',
               'pdf.worker.min.mjs': ROOT / 'web/vendor/pdfjs/pdf.worker.min.mjs'}
     assets.update({name: fonts_root / name for name in FONT_FILES})
@@ -120,7 +120,7 @@ def create_app(directory, runtime=None, origin='http://127.0.0.1:8770', compiler
 
     @app.get('/api/health')
     def health():
-        return {'status': 'ok', 'stage': 'M2', 'runtime_fingerprint': service.compiler.fingerprint}
+        return {'status': 'ok'}
 
     @app.get('/api/session')
     def session():

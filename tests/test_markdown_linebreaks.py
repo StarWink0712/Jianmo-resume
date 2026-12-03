@@ -1,6 +1,6 @@
 import unittest
 
-from experiments.m1.render import RenderError, render_markdown
+from core.render import RenderError, render_markdown
 
 
 class MarkdownLinebreakTests(unittest.TestCase):

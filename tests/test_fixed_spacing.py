@@ -1,9 +1,9 @@
 import copy
 import unittest
 
-from experiments.m1.render import fixed_gap, render_markdown, render_resume
-from experiments.m1.style import RHYTHM, STYLE_CONFIG, effective_style, px
-from scripts.check_contracts import build_case, cases
+from core.render import fixed_gap, render_markdown, render_resume
+from core.style import RHYTHM, STYLE_CONFIG, effective_style, px
+from core.contracts import build_case, cases
 
 
 class FixedSpacingTests(unittest.TestCase):

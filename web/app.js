@@ -1,6 +1,6 @@
 import {clearPdf, showPdf} from '/assets/viewer.js';
 import {contentOnly} from '/assets/style-model.mjs';
-import {mountStyleEditor} from '/assets/style-editor.mjs';
+import {mountStyleEditor, mountTemplatePicker} from '/assets/style-editor.mjs';
 import {mountMarkdownEditor} from '/assets/markdown-editor.mjs';
 import {EditHistory} from '/assets/markdown-model.mjs';
 import {sectionLabels as labels, entryFields, hasTimeline, createEntry} from '/assets/section-model.mjs';
@@ -12,7 +12,7 @@ const uid = (prefix) => `${prefix}-${crypto.randomUUID()}`;
 const records = new Map();
 const bodyHistories = new WeakMap();
 const avatarRequests = new Set();
-let summaries = [], active = null, token = '', manage = null, toastTimer, opening = 0, sessionTask, styleConfig;
+let summaries = [], active = null, token = '', manage = null, deleting = null, toastTimer, opening = 0, sessionTask, styleConfig;
 let avatarTarget = null, avatarThumbnailUrl = null;
 const busy = (r) => r?.saving || r?.uploading || ['queued', 'running'].includes(r?.job?.status);
 const dirty = (r) => r.epoch !== r.savedEpoch;
@@ -73,7 +73,7 @@ function renderList() {
     heading.append(el('h2', item.title), el('span', r && dirty(r) ? '有未保存修改' : '已保存', 'resume-card-status'));
     content.append(heading, el('p', item.headline || '未填写求职方向', 'resume-role'), el('p', `更新于 ${new Date(item.updated_at).toLocaleString()}`, 'resume-provenance'));
     const actions = el('div', '', 'resume-card-actions');
-    actions.append(button('编辑', () => open(item.id), 'button primary'), button('创建副本', () => dialog('copy', item.id), 'text-button'), button('重命名', () => dialog('rename', item.id), 'text-button muted'), button('删除', () => remove(item.id), 'text-button muted delete-action'));
+    actions.append(button('编辑', () => open(item.id), 'button primary'), button('创建副本', () => dialog('copy', item.id), 'text-button'), button('重命名', () => dialog('rename', item.id), 'text-button muted'), button('删除', () => remove(item.id), 'button delete-action'));
     for (const child of [...actions.children].slice(1)) child.disabled = Boolean(busy(r));
     content.append(actions); card.append(thumb, content); return card;
   });
@@ -88,10 +88,10 @@ async function load(id) { if (!records.has(id)) records.set(id, record(await jso
 async function open(id) {
   const sequence = ++opening, r = await load(id);
   if (sequence !== opening) return;
-  active = id; document.body.dataset.view = 'editor'; $('library').hidden = true; $('context').hidden = $('context-actions').hidden = $('editor').hidden = false;
+  active = id; document.body.dataset.view = 'editor'; $('library').hidden = true; $('workspace-context').hidden = $('context').hidden = $('context-actions').hidden = $('editor').hidden = false;
   renderSwitcher(); renderForm(); renderStatus(); await preview(r);
 }
-function home() { ++opening; active = null; clearAvatarThumbnail(); document.body.dataset.view = 'library'; $('library').hidden = false; $('context').hidden = $('context-actions').hidden = $('editor').hidden = true; refreshList().catch(showError); }
+function home() { ++opening; active = null; clearAvatarThumbnail(); document.body.dataset.view = 'library'; $('library').hidden = false; $('workspace-context').hidden = $('context').hidden = $('context-actions').hidden = $('editor').hidden = true; refreshList().catch(showError); }
 
 function changed(r) {
   r.epoch++; r.error = r.conflict ? r.error : ''; clearTimeout(r.timer);
@@ -128,7 +128,7 @@ async function save(r, compile = false) {
 
 function renderStatus() {
   const r = records.get(active); if (!r) return;
-  $('save-status').textContent = r.conflict ? '内容有冲突 · 本页草稿保留' : r.error && dirty(r) ? '保存未确认 · 请重试' : r.saving || r.uploading ? '正在保存…' : dirty(r) ? '有未保存修改' : '已保存到本机';
+  $('save-status').textContent = r.conflict ? '内容有冲突 · 本页草稿保留' : r.error && dirty(r) ? '保存未确认 · 请重试' : r.saving || r.uploading ? '正在保存…' : dirty(r) ? '有未保存修改' : '已保存';
   $('save-status').dataset.state = r.error ? 'failed' : dirty(r) ? 'dirty' : 'saved';
   $('editor-error').hidden = !r.error; $('editor-error').textContent = r.error;
   $('conflict-actions').hidden = !r.conflict;
@@ -139,7 +139,8 @@ function renderStatus() {
     ? `${r.job.status === 'queued' ? '等待生成 PDF…' : '正在生成 PDF…'}${r.pdf ? ' · 暂显示上次预览' : ''}`
     : r.pdf
       ? `${failed ? '更新失败 · 显示上次预览' : current ? '预览已更新' : '预览待更新'} · ${r.pdf.pages} 页`
-      : failed ? 'PDF 生成失败，请点击“保存并预览”重试' : '点击“保存并预览”生成 PDF';
+      : failed ? 'PDF 生成失败，请点击“保存并预览”重试' : '';
+  $('preview-status').hidden = !$('preview-status').textContent;
   $('save').disabled = Boolean(r.saving || r.uploading || r.conflict || running);
   $('rename').disabled = $('copy').disabled = Boolean(busy(r));
   $('export').disabled = !current || Boolean(r.saving || running);
@@ -216,13 +217,12 @@ function renderForm() {
   tabs(r); const content = $('form-content'); content.replaceChildren();
   const intro = el('div', '', 'section-intro'); content.append(intro);
   if (r.selected === 'basics') {
-    intro.append(el('h2', '基本信息'), el('p', '填写个人信息，选填项留空即可。'));
+    intro.append(el('h2', '基本信息'));
     const grid = el('div', '', 'form-grid basic-grid'), data = r.draft.basics;
     grid.append(field('姓名', data, 'name', r), field('求职意向', data, 'headline', r));
     grid.append(field('性别', data, 'gender', r, {max:20, placeholder:'选填'}), field('年龄（岁）', data, 'age', r, {type:'number', min:0, maxValue:150, step:1, nullable:true, placeholder:'选填，留空不显示'}));
     for (const [key, label, max] of [['email','邮箱',254],['phone','电话',80],['location','所在城市',200]]) grid.append(field(label, data, key, r, {max}));
     content.append(grid, el('h3', '个人链接', 'body-label'));
-    content.append(el('p', '显示文字选填；留空时直接显示网址，不添加名称。', 'field-hint'));
     data.links.forEach((link) => { const row = el('div', '', 'link-row'); row.append(field('显示文字（选填）', link, 'label', r, {placeholder:'留空则显示网址'}), field('网址（HTTP/HTTPS）', link, 'url', r, {max:2048}), button('移除', () => { data.links = data.links.filter((x) => x.id !== link.id); changed(r); renderForm(); })); content.append(row); });
     const addLink = button('＋ 添加链接', () => { data.links.push({id:uid('link'), label:'', url:'https://example.com'}); changed(r); renderForm(); }); addLink.disabled = data.links.length >= 6; content.append(addLink);
     const avatar = el('div', '', 'avatar-controls');
@@ -247,8 +247,9 @@ function renderForm() {
   } else {
     const section = r.draft.sections.find((s) => s.id === r.selected);
     const simple = contentOnly(section, styleConfig);
-    intro.append(el('h2', section.title), el('p', '使用正文框上方的按钮设置文字和列表格式。'));
-    content.append(check('显示这个模块', section, 'visible', r));
+    intro.append(el('h2', section.title));
+    const visibility = el('div', '', 'section-visibility');
+    visibility.append(check('显示这个模块', section, 'visible', r)); content.append(visibility);
     section.entries.forEach((entry, index) => {
       const box = el('div', '', 'entry-box'), caption = el('div', '', 'entry-caption'), actions = el('div', '', 'entry-actions');
       caption.append(el('span', `条目 ${index + 1}`), check('显示', entry, 'visible', r));
@@ -258,17 +259,18 @@ function renderForm() {
       const spec = simple ? [] : entryFields(section.type), timeline = !simple && hasTimeline(section.type);
       for (const [key,label] of spec) grid.append(field(label, entry, key, r, {max:key==='url'?2048:200, nullable:key==='url'}));
       if (timeline) {
-        const end = field('结束月份',entry,'end_date',r,{type:'month',nullable:true});
-        end.querySelector('input').disabled = Boolean(entry.ongoing);
+        const endDate = field('结束月份',entry,'end_date',r,{type:'month',nullable:true});
+        endDate.querySelector('input').disabled = Boolean(entry.ongoing);
+        const end = el('div', '', 'end-month-field');
+        end.append(endDate, check('至今', entry, 'ongoing', r, () => { if (entry.ongoing) entry.end_date = null; renderForm(); }));
         grid.append(field('开始月份',entry,'start_date',r,{type:'month',nullable:true}), end);
       }
       if (!simple || section.entries.length > 1) box.append(caption);
-      else box.append(check('显示内容', entry, 'visible', r));
+      else visibility.append(check('显示内容', entry, 'visible', r));
       if (spec.length) box.append(grid);
       if (simple) box.classList.add('content-only-entry');
-      if (timeline) box.append(check('至今', entry, 'ongoing', r, () => { if (entry.ongoing) entry.end_date = null; renderForm(); }));
       if (!bodyHistories.has(entry)) bodyHistories.set(entry, new EditHistory(entry.body));
-      box.append(mountMarkdownEditor({id:`body-${entry.id}`, label:simple ? `${section.title}内容（Markdown）` : '详细描述（Markdown）',
+      box.append(mountMarkdownEditor({id:`body-${entry.id}`, label:`${section.title}正文`,
         value:entry.body, history:bodyHistories.get(entry), onChange:(value) => { entry.body = value; changed(r); }}), actions);
       content.append(box);
     });
@@ -314,14 +316,15 @@ $('manage-form').addEventListener('submit', async (event) => {
     if (action.mode === 'rename') {
       const r = records.get(action.id); r.saved = result.resume; r.draft.title = result.resume.title; serverFields(r,result.resume); metadata(r,result);
     } else records.set(result.resume.id,record(result));
-    $('manage-dialog').close(); await refreshList(); await open(result.resume.id); notify(action.mode === 'copy' ? '副本已保存，源简历保持不变。' : '已保存到本地。');
+    $('manage-dialog').close(); await refreshList(); await open(result.resume.id);
   } catch (error) { $('manage-error').textContent = error.message; }
   finally { $('manage-submit').disabled = false; }
 });
 async function remove(id) {
   const r = await load(id); if (busy(r)) throw new Error('请等待保存或 PDF 生成完成。');
-  if (!confirm(`删除“${r.draft.title}”？${dirty(r)?'本页未保存草稿也会丢弃。':''}其他简历和副本不受影响，此操作不可撤销。`)) return;
-  await json(`/api/resumes/${id}`,{method:'DELETE',data:{expected_revision:r.saved.revision}}); clearTimeout(r.timer); if (r.blob) URL.revokeObjectURL(r.blob); records.delete(id); await refreshList();
+  deleting = id; $('delete-name').textContent = `删除“${r.draft.title}”？`;
+  $('delete-warning').textContent = dirty(r) ? '未保存的修改也将删除，无法恢复。' : '删除后无法恢复。';
+  $('delete-error').textContent = ''; $('delete-dialog').showModal();
 }
 async function download(path, name) {
   const blob = await (await api(path)).blob(), url = URL.createObjectURL(blob), link = document.createElement('a');
@@ -330,6 +333,21 @@ async function download(path, name) {
   notify('已向浏览器请求下载。若没有出现文件，请在独立浏览器打开本机地址后重试。');
 }
 const act = (id, action) => $(id).addEventListener('click', () => Promise.resolve().then(action).catch(showError));
+$('delete-dialog').addEventListener('close', () => { deleting = null; });
+act('delete-confirm', async () => {
+  const id = deleting, r = records.get(id);
+  if (busy(r)) { $('delete-error').textContent = '请等待保存或 PDF 生成完成。'; return; }
+  $('delete-confirm').disabled = true;
+  try {
+    await json(`/api/resumes/${id}`, {method:'DELETE', data:{expected_revision:r.saved.revision}});
+  } catch (error) {
+    $('delete-error').textContent = error.message; return;
+  } finally {
+    $('delete-confirm').disabled = false;
+  }
+  clearTimeout(r.timer); if (r.blob) URL.revokeObjectURL(r.blob);
+  records.delete(id); $('delete-dialog').close(); await refreshList();
+});
 for (const id of ['home','nav-library','back']) act(id, home);
 for (const id of ['create','empty-create']) act(id, () => dialog('create'));
 act('copy', () => dialog('copy')); act('conflict-copy', () => dialog('copy')); act('rename', () => dialog('rename'));
@@ -388,9 +406,12 @@ act('add-module', () => { const r=records.get(active),type=$('module-kind').valu
 $('module-kind').replaceChildren(...Object.entries(labels).map(([type, label]) => { const option = el('option', label); option.value = type; return option; }));
 act('settings', () => {
   const r = records.get(active);
-  mountStyleEditor($('style-fields'), r.draft.style, styleConfig,
+  const mountStyle = () => mountStyleEditor($('style-fields'), r.draft.style, styleConfig,
     (style) => { r.draft.style = style; changed(r); },
-    (valid) => { $('style-preview').disabled = !valid; });
+    (valid) => { $('style-preview').disabled = !valid; }, r.draft.template.id);
+  mountTemplatePicker($('template-fields'), r.draft.template, styleConfig.templates,
+    (template) => { r.draft.template = template; changed(r); mountStyle(); });
+  mountStyle();
   $('settings-dialog').showModal();
 });
 act('style-preview', async () => { await save(records.get(active), true); $('settings-dialog').close(); });
@@ -399,7 +420,8 @@ document.querySelectorAll('[data-close]').forEach((node)=>node.addEventListener(
 window.addEventListener('beforeunload',(event)=>{if([...records.values()].some((r)=>dirty(r)||r.saving||r.uploading)){event.preventDefault();event.returnValue='';}});
 
 try {
-  await session(); styleConfig = await json('/assets/style-config.json'); await refreshList(); $('connection').textContent='自动保存到本机 · 点击“保存并预览”更新 PDF';
+  await session(); styleConfig = await json('/assets/style-config.json'); await refreshList();
+  $('connection-note').hidden = true; $('workspace-context').hidden = active === null;
 } catch(error){$('connection').textContent=error.message;showError(error);}
 
 document.documentElement.dataset.fontStatus = 'loading';

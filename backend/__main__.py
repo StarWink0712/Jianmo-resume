@@ -7,11 +7,11 @@ import uvicorn
 from backend.app import create_app
 from backend.domain import AppError
 from platform_adapters.detect import get_adapter
-from scripts.check_contracts import ROOT
+from core.contracts import ROOT
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Local resume backend, M2 developer build')
+    parser = argparse.ArgumentParser(description='简墨本地简历编辑器')
     parser.add_argument('--port', type=int, default=8770)
     parser.add_argument('--data-dir', type=Path, default=ROOT / '.local-data')
     parser.add_argument('--runtime', type=Path)
@@ -25,12 +25,8 @@ def main():
         adapter = get_adapter()
         adapter.initialize_process()
         if args.runtime is None:
-            if args.no_sandbox:
-                from core.runtime_install import current_release
-                args.runtime = current_release(ROOT / '.m1-build/windows-local', 'windows-x64')
-            else:
-                from core.managed_runtime import default_runtime
-                args.runtime = default_runtime()
+            from core.managed_runtime import default_runtime
+            args.runtime = default_runtime(no_sandbox=args.no_sandbox)
         adapter.configure_listener(listener)
         listener.bind(('127.0.0.1', args.port))
         # Claim the port before opening the database, including simultaneous starts.

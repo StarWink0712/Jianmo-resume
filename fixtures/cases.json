@@ -622,7 +622,7 @@
     {
       "id": "unsafe-markdown-draft",
       "valid": true,
-      "render_expectation": "reject-in-M1",
+      "render_expectation": "reject",
       "coverage": [
         "草稿可保存，Markdown 渲染必须拒绝"
       ],
@@ -643,7 +643,7 @@
     {
       "id": "too-deep-list-draft",
       "valid": true,
-      "render_expectation": "reject-in-M1",
+      "render_expectation": "reject",
       "coverage": [
         "三层列表草稿，渲染必须拒绝"
       ],

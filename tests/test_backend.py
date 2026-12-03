@@ -17,7 +17,7 @@ from backend.app import create_app
 from backend.backup import export_backup, import_backup
 from backend.domain import AppError
 from backend.service import Service
-from scripts.check_contracts import build_case, cases, json_bytes, synthetic_png
+from core.contracts import build_case, cases, json_bytes, synthetic_png
 
 
 ORIGIN = 'http://127.0.0.1:8770'
@@ -65,13 +65,11 @@ class BackendTests(unittest.TestCase):
         return response.json()['resume']
 
     def test_fonts_are_local_allowlisted_assets(self):
-        from experiments.m1.fonts import FONT_FILES, font_media_type
-        import hashlib
-        for name, (size, sha256) in FONT_FILES.items():
+        from core.fonts import FONT_FILES, font_media_type
+        for name in FONT_FILES:
             response = self.client.get('/assets/' + name)
             self.assertEqual(response.headers['content-type'], font_media_type(name))
-            self.assertEqual(len(response.content), size)
-            self.assertEqual(hashlib.sha256(response.content).hexdigest(), sha256)
+            self.assertEqual(response.content, (Path(__file__).resolve().parents[1] / 'assets/fonts' / name).read_bytes())
         self.assertEqual(self.client.get('/assets/PingFang.ttc').status_code, 404)
 
     def test_explicit_linebreaks_survive_save_and_backup(self):
@@ -256,7 +254,7 @@ class BackendTests(unittest.TestCase):
 
     def test_disk_failure_rolls_back_revision(self):
         document = self.create(); document['basics']['name'] = 'unsaved'
-        with patch.object(self.app.state.service.store, 'put_blobs', side_effect=sqlite3.OperationalError('test failure')):
+        with patch.object(self.app.state.service.store, 'put_assets', side_effect=sqlite3.OperationalError('test failure')):
             self.assertEqual(self.save(document).status_code, 503)
         self.assertEqual(self.app.state.service.store.get(document['id'])['revision'], 1)
 
@@ -282,7 +280,7 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(restored.status_code, 201, restored.text)
         imported = restored.json()['resume']
         self.assertNotEqual(imported['attachments'][0]['id'], source['attachments'][0]['id'])
-        self.assertEqual(imported['attachments'][0]['sha256'], source['attachments'][0]['sha256'])
+        self.assertEqual(imported['attachments'][0]['byte_size'], source['attachments'][0]['byte_size'])
         self.assertEqual(self.client.request('DELETE', '/api/resumes/' + source['id'], json={'expected_revision':2}).status_code, 200)
         self.assertTrue(self.app.state.service.store.assets(imported))
         self.assertEqual(self.wait(self.compile(imported))['status'], 'succeeded')
@@ -439,7 +437,7 @@ class BackendTests(unittest.TestCase):
             self.assertIn('javascript', response.headers['content-type'])
 
     def test_achievement_modules_survive_restart_copy_backup(self):
-        from scripts.check_contracts import ROOT
+        from core.contracts import ROOT
         document = self.create()
         document['sections'].extend(json.loads((ROOT / 'fixtures/achievement-sections.json').read_text(encoding='utf-8')))
         saved = self.save(document).json()['resume']
@@ -471,6 +469,35 @@ class BackendTests(unittest.TestCase):
         self.assertNotEqual(detail['pdf']['build_key'], detail['build_key'])
         second = self.wait(self.compile(document))
         self.assertNotEqual(first['id'], second['id'])
+
+    def test_template_switch_survives_restart_copy_and_backup_and_updates_pdf(self):
+        from core.style import STYLE_CONFIG
+        document = self.create()
+        original_content = copy.deepcopy(document['sections'])
+        original_style = copy.deepcopy(document['style'])
+        previous = self.wait(self.compile(document))
+        for template in STYLE_CONFIG['templates'][1:]:
+            document['template'] = {'id': template['id'], 'version': template['version']}
+            response = self.save(document)
+            self.assertEqual(response.status_code, 200, response.text)
+            detail = response.json()
+            document = detail['resume']
+            self.assertNotEqual(detail['build_key'], detail['pdf']['build_key'])
+            current = self.wait(self.compile(document))
+            self.assertNotEqual(previous['id'], current['id'])
+            self.assertEqual(self.compiler.snapshots[-1]['template'], document['template'])
+            previous = current
+            self.assertEqual(document['sections'], original_content)
+            self.assertEqual(document['style'], original_style)
+            copied = self.client.post(f'/api/resumes/{document["id"]}/copy', json={
+                'expected_revision': document['revision'], 'title': 'template copy', 'version': 'saved'}).json()['resume']
+            archive = self.client.get(f'/api/resumes/{document["id"]}/backup?expected_revision={document["revision"]}').content
+            imported = self.client.post('/api/import', content=archive, headers={'Content-Type': 'application/zip'}).json()['resume']
+            for item in (copied, imported):
+                self.assertEqual(item['template'], document['template'])
+            self.client.__exit__(None, None, None)
+            self.start()
+            self.assertEqual(self.client.get('/api/resumes/' + document['id']).json()['resume'], document)
 
     def test_deep_json_rejected_without_mutation(self):
         response = self.client.post('/api/resumes', content='[' * 3000 + '0' + ']' * 3000,

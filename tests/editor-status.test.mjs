@@ -34,7 +34,7 @@ function render(overrides = {}) {
 
 test('saved content and current PDF use user-facing labels without revision numbers', () => {
   const nodes = render();
-  assert.equal(nodes['save-status'].textContent, '已保存到本机');
+  assert.equal(nodes['save-status'].textContent, '已保存');
   assert.equal(nodes['preview-status'].textContent, '预览已更新 · 2 页');
   assert.equal(nodes.export.disabled, false);
   assert.equal(nodes['editor-error'].hidden, true);
@@ -51,7 +51,7 @@ test('unsaved changes retain the stale-preview warning and block latest export',
 
 test('saved but unpreviewed changes still require a preview update', () => {
   const nodes = render({buildKey: 'new-key'});
-  assert.equal(nodes['save-status'].textContent, '已保存到本机');
+  assert.equal(nodes['save-status'].textContent, '已保存');
   assert.equal(nodes['preview-status'].textContent, '预览待更新 · 2 页');
   assert.equal(nodes.export.disabled, true);
 });
@@ -111,9 +111,10 @@ for (const status of ['failed', 'timed_out']) {
   });
 }
 
-test('first preview has a clear call to action without enabling either export', () => {
+test('first preview does not repeat the empty-state message or enable export', () => {
   const nodes = render({pdf: null, job: null});
-  assert.equal(nodes['preview-status'].textContent, '点击“保存并预览”生成 PDF');
+  assert.equal(nodes['preview-status'].textContent, '');
+  assert.equal(nodes['preview-status'].hidden, true);
   assert.equal(nodes.export.disabled, true);
   assert.equal(nodes['old-export'].disabled, true);
 });

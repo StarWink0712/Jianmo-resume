@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "platform": "windows-x64",
+  "version": "texlive-2026-windows-1",
+  "packages": [
+    {
+      "name": "xetex.windows",
+      "revision": "77973",
+      "urls": [
+        "https://texlive.info/tlnet-archive/2026/03/23/tlnet/archive/xetex.windows.tar.xz",
+        "https://mirrors.ustc.edu.cn/CTAN/systems/texlive/tlnet/archive/xetex.windows.tar.xz",
+        "https://ctan.math.illinois.edu/systems/texlive/tlnet/archive/xetex.windows.tar.xz"
+      ],
+      "files": [
+        {
+          "member": "bin/windows/xetex.exe",
+          "target": "tex/bin/xetex.exe"
+        },
+        {
+          "member": "bin/windows/xelatex.exe",
+          "target": "tex/bin/xelatex.exe"
+        },
+        {
+          "member": "bin/windows/xetex.dll",
+          "target": "tex/bin/xetex.dll"
+        },
+        {
+          "member": "bin/windows/icudt78.dll",
+          "target": "tex/bin/icudt78.dll"
+        }
+      ]
+    },
+    {
+      "name": "dvipdfmx.windows",
+      "revision": "78413",
+      "urls": [
+        "https://texlive.info/tlnet-archive/2026/03/23/tlnet/archive/dvipdfmx.windows.tar.xz",
+        "https://mirrors.ustc.edu.cn/CTAN/systems/texlive/tlnet/archive/dvipdfmx.windows.tar.xz",
+        "https://ctan.math.illinois.edu/systems/texlive/tlnet/archive/dvipdfmx.windows.tar.xz"
+      ],
+      "files": [
+        {
+          "member": "bin/windows/xdvipdfmx.exe",
+          "target": "tex/bin/xdvipdfmx.exe"
+        },
+        {
+          "member": "bin/windows/dvipdfmx.dll",
+          "target": "tex/bin/dvipdfmx.dll"
+        }
+      ]
+    },
+    {
+      "name": "kpathsea.windows",
+      "revision": "77973",
+      "urls": [
+        "https://texlive.info/tlnet-archive/2026/03/23/tlnet/archive/kpathsea.windows.tar.xz",
+        "https://mirrors.ustc.edu.cn/CTAN/systems/texlive/tlnet/archive/kpathsea.windows.tar.xz",
+        "https://ctan.math.illinois.edu/systems/texlive/tlnet/archive/kpathsea.windows.tar.xz"
+      ],
+      "files": [
+        {
+          "member": "bin/windows/kpathsealibw64.dll",
+          "target": "tex/bin/kpathsealibw64.dll"
+        },
+        {
+          "member": "bin/windows/msvcr100.dll",
+          "target": "tex/bin/msvcr100.dll"
+        }
+      ]
+    }
+  ]
+}

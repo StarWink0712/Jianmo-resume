@@ -21,16 +21,16 @@
 
 ## 内容维护与验证
 
-`resumes/*.json` 是唯一内容源，采用项目 v1 简历契约。启动、新建及导入都会生成独立标识，不共享可变内容。备份包含 JSON 和校验清单，不包含历史记录、PDF 或私有数据。
+`resumes/*.json` 是唯一内容源，采用项目 v1 简历契约。启动、新建及导入都会生成独立标识，不共享可变内容。备份包含 JSON 和文件清单，不包含历史记录、PDF 或私有数据。
 
 修改 JSON 后重新生成可导入文件，并验证真实编译与持久化：
 
 ```bash
 .venv/bin/python -m scripts.build_reference_resumes
-.venv/bin/python -m scripts.check_reference_resumes
+.venv/bin/python -m scripts.check_pdf
 ```
 
-测试使用隔离目录和端口 8782，不访问个人数据库。验证首次初始化、真实 PDF 页数与完整文字、字体嵌入、编辑持久化、删除不复活、主动重建和独立新安装。生成的 PDF 位于忽略目录 `output/pdf/reference-resumes/`；报告为 `work-logs/evidence/reference-resumes.json`。
+测试在临时目录编译内置参考简历，不访问个人简历数据。
 
 `previews/` 是从上述测试输出挑选、检查后公开的三份 PDF 和对应 PNG，用于 README 展示；不能把整个 `output/` 复制进来。内容调整后，应重新验证 PDF，再逐份替换公开文件。PNG 使用 Poppler `pdftoppm -scale-to 1400 -singlefile -png` 生成；若样例改成多页，需逐页渲染并相应更新 README，不得只保留第一页假装完整。
 

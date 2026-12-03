@@ -7,21 +7,12 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-PDF_CHECKS = (
-    'check_backend.py', 'check_english_resume.py', 'check_achievement_modules.py',
-    'check_style.py', 'check_entry_headings.py', 'check_fixed_spacing.py',
-    'check_date_alignment.py', 'check_markdown_toolbar.py', 'check_avatar_crop.py', 'check_reference_resumes.py',
-)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--full', action='store_true', help='Also run real HTTP/TeX/PDF and reference-resume checks with the installed runtime.')
     args = parser.parse_args()
     output = ROOT / 'tmp/pre-push'
     output.mkdir(parents=True, exist_ok=True)
-    for name in ('tmp/m2', 'tmp/pdfs'):
-        (ROOT / name).mkdir(parents=True, exist_ok=True)
     report = {'scope': 'source-code pre-push checks, not installer or browser acceptance',
               'full': args.full, 'checks': [], 'passed': False}
 
@@ -41,7 +32,7 @@ def main():
             print(log[-4000:], flush=True)
 
     run('dependencies', [sys.executable, '-m', 'pip', 'check'])
-    run('contracts', [sys.executable, 'scripts/check_contracts.py'])
+    run('contracts', [sys.executable, '-m', 'scripts.check_contracts'])
     run('platform-imports', [sys.executable, 'scripts/check_platform_imports.py'])
     run('python-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-q'])
     node_tests = sorted(str(path.relative_to(ROOT)) for path in (ROOT / 'tests').iterdir()
@@ -51,9 +42,7 @@ def main():
         if path.suffix in ('.js', '.mjs'):
             run('syntax-' + path.name, ['node', '--check', str(path)])
     if args.full:
-        for script in PDF_CHECKS:
-            module = 'scripts.' + script.removesuffix('.py')
-            run(script.removesuffix('.py'), [sys.executable, '-m', module])
+        run('pdf-tests', [sys.executable, '-m', 'scripts.check_pdf'])
     run('diff-whitespace', ['git', 'diff', '--check', 'HEAD'])
     report['passed'] = all(check['passed'] for check in report['checks'])
     (output / 'results.json').write_text(json.dumps(report, indent=2) + '\n')

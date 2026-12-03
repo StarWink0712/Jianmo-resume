@@ -4,8 +4,37 @@ function node(tag, text = '', className = '') {
   const result = document.createElement(tag); result.textContent = text; result.className = className; return result;
 }
 
-export function mountStyleEditor(host, initial, config, onChange, onValidity) {
+export function mountTemplatePicker(host, initial, templates, onChange) {
+  host.replaceChildren();
+  const group = node('fieldset', '', 'template-picker');
+  group.append(node('legend', '版式模板'));
+  const choices = node('div', '', 'template-options'), buttons = [];
+  for (const template of templates) {
+    const button = node('button', '', 'template-option'); button.type = 'button';
+    button.dataset.template = template.id; button.setAttribute('aria-pressed', String(template.id === initial.id));
+    const paper = node('span', '', 'template-paper'); paper.setAttribute('aria-hidden', 'true');
+    paper.append(node('span', '姓名', 'template-name'), node('span', '', 'template-contact'));
+    for (let index = 0; index < 2; index++) {
+      const section = node('span', '', 'template-section');
+      section.append(node('span', '', 'template-heading'), node('span', '', 'template-line'), node('span', '', 'template-line short'));
+      paper.append(section);
+    }
+    if (template.id === 'academic-cv') paper.append(node('span', '1', 'template-page-number'));
+    button.append(paper, node('strong', template.name), node('span', template.description, 'template-description'));
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+      onChange({id: template.id, version: template.version});
+    });
+    buttons.push(button); choices.append(button);
+  }
+  group.append(choices);
+  host.append(group);
+}
+
+export function mountStyleEditor(host, initial, config, onChange, onValidity, templateId = 'cn-single-column') {
   const style = effectiveStyle(initial, config), invalid = new Set();
+  const monochrome = ['business-single-column', 'academic-cv'].includes(templateId);
   host.replaceChildren();
   const error = node('p', '', 'style-error'); error.setAttribute('role', 'alert');
   const changed = () => onChange(structuredClone(style));
@@ -28,7 +57,8 @@ export function mountStyleEditor(host, initial, config, onChange, onValidity) {
   }
 
   const sample = node('div', '', 'theme-sample'), title = node('strong', '教育背景'), rule = node('div', '', 'theme-rule');
-  sample.append(title, rule, node('p', '标题与分隔线使用主题色，正文保持黑色。'));
+  sample.append(title, rule);
+  if (monochrome) sample.append(node('p', '当前模板为黑白排版。'));
   colors.append(sample);
   const swatches = [];
   const hexLabel = node('label', '', 'field'), hex = node('input');
@@ -37,7 +67,7 @@ export function mountStyleEditor(host, initial, config, onChange, onValidity) {
   const pickerLabel = node('label', '', 'field'), picker = node('input');
   pickerLabel.append(node('span', '调色盘取色'), picker); picker.type = 'color'; picker.value = style.theme_color;
   const sync = () => {
-    title.style.color = rule.style.backgroundColor = style.theme_color;
+    title.style.color = rule.style.backgroundColor = monochrome ? '#000000' : style.theme_color;
     hex.value = picker.value = style.theme_color;
     for (const [swatch, color] of swatches) swatch.setAttribute('aria-pressed', String(color === style.theme_color.toUpperCase()));
     validity(hex, '');
@@ -81,9 +111,9 @@ export function mountStyleEditor(host, initial, config, onChange, onValidity) {
   };
   addSelect('模块标题大小', 'section_title_size_px'); addSelect('模块内容大小', 'content_size_px'); addSelect('姓名大小', 'name_size_px');
   layout.append(number('模块间距 (px)', style, 'section_gap_px', 0, 40));
-  layout.append(node('p', '行距、段落及条目间的留白已统一设置，无需逐项调整。', 'fixed-rhythm-note'));
   const margins = node('fieldset', '', 'style-margins'); margins.append(node('legend', '页边距 (px)'));
   for (const [key, label] of [['top', '上'], ['bottom', '下'], ['left', '左'], ['right', '右']]) margins.append(number(label, style.margins_px, key, 0, 120));
-  layout.append(margins, node('p', '缩放预览不影响导出文件的字号和间距。', 'field-hint'));
+  layout.append(margins);
+  for (const input of [hex, picker, ...swatches.map(([swatch]) => swatch)]) input.disabled = monochrome;
   host.append(tabs, colors, layout, error); sync();
 }

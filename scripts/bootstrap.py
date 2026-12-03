@@ -79,16 +79,15 @@ def main():
         from platform_adapters.windows_native import AppContainerAccessDenied
         from scripts.install_windows_runtime import install
         try:
-            prefix = 'windows-local' if options.no_sandbox else 'windows-install'
-            runtime = install(ROOT / '.m1-build' / prefix, ROOT / '.m1-build/engine-cache', options.offline,
+            prefix = 'windows-local' if options.no_sandbox else 'windows-x64'
+            runtime = install(ROOT / '.runtime' / prefix, ROOT / '.runtime/engine-cache', options.offline,
                               no_sandbox=options.no_sandbox)
         except AppContainerAccessDenied as error:
             raise SystemExit(f'启动失败：{error}\n请在项目目录用同一账户运行 '
                              'py -3 scripts/bootstrap.py --check-appcontainer 检查权限，或加 --no-sandbox 本地编译。') from error
     else:
         from scripts.light_runtime import install
-        install(ROOT / '.m1-build/local-install', ROOT / '.m1-build/engine-cache', options.offline)
-        runtime = ROOT / '.m1-build/local-install/current'
+        runtime = install(ROOT / '.runtime/darwin-arm64', ROOT / '.runtime/engine-cache', options.offline)
     if options.setup_only:
         print('环境已准备好：' + str(runtime), flush=True)
         return 0

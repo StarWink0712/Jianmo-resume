@@ -9,18 +9,17 @@
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body data-view="library">
-  <div id="font-warning" class="font-warning" role="alert" hidden>内置字体未加载成功，界面暂用替代字体。请检查安装资源后刷新；PDF 不会改用系统字体。</div>
-  <header class="app-header"><button id="home" class="brand" type="button"><span class="brand-mark">简</span>本地简历</button><nav class="app-nav"><button id="nav-library" class="active" type="button">我的简历</button><button id="guide" type="button">使用说明</button></nav><div class="header-meta"><span>数据仅在本机</span></div></header>
-  <div class="workspace-context">
+  <div id="font-warning" class="font-warning" role="alert" hidden>字体加载失败，请刷新页面。</div>
+  <header class="app-header"><button id="home" class="brand" type="button"><span class="brand-mark">简</span>本地简历</button><nav class="app-nav"><button id="nav-library" class="active" type="button">我的简历</button><button id="guide" type="button">使用说明</button></nav></header>
+  <div id="workspace-context" class="workspace-context">
     <div id="context" class="context-start" hidden><button id="back" class="text-button muted" type="button">← 我的简历</button><label class="sr-only" for="switcher">切换简历</label><select id="switcher"></select></div>
-    <div class="connection-note" role="status"><span class="note-dot" aria-hidden="true"></span><span id="connection">正在连接本地服务…</span></div>
+    <div id="connection-note" class="connection-note" role="status"><span class="note-dot" aria-hidden="true"></span><span id="connection">正在连接本地服务…</span></div>
     <div id="context-actions" class="context-actions" hidden><button id="rename" class="text-button muted" type="button">重命名</button><button id="copy" class="text-button" type="button">创建副本</button></div>
   </div>
   <main id="library" class="library-view">
-    <div class="library-heading"><div><p class="library-eyebrow">个人工作空间</p><h1>我的简历</h1><p>为不同岗位保留不同版本。从旧简历创建副本，独立编辑。</p></div><div class="footer-actions"><button id="import" class="button" type="button">导入工程</button><button id="create" class="button primary" type="button">＋ 新建简历</button></div></div>
-    <div class="library-toolbar"><p><strong id="count">0</strong> 份简历 <span>保存在本机</span></p><label class="library-search"><span class="sr-only">搜索简历</span><input id="search" type="search" placeholder="搜索名称或求职方向"></label></div>
-    <div id="cards" class="resume-grid"></div><div id="empty" class="library-empty" hidden><h2>从第一份简历开始</h2><p>创建空白简历，或选择 Java 开发、算法、测试参考内容。</p><button id="empty-create" class="button primary" type="button">新建简历</button></div>
-    <div class="library-tip"><p>内置参考简历均为虚构，可直接编辑、创建副本或删除；删除后不会自动恢复。简历保存在本机，建议定期导出工程备份。</p></div>
+    <div class="library-heading"><h1>我的简历</h1><div class="footer-actions"><button id="import" class="button" type="button">导入工程</button><button id="create" class="button primary" type="button">＋ 新建简历</button></div></div>
+    <div class="library-toolbar"><p><strong id="count">0</strong> 份简历</p><label class="library-search"><span class="sr-only">搜索简历</span><input id="search" type="search" placeholder="搜索名称或求职方向"></label></div>
+    <div id="cards" class="resume-grid"></div><div id="empty" class="library-empty" hidden><h2>还没有简历</h2><button id="empty-create" class="button primary" type="button">新建简历</button></div>
   </main>
   <main id="editor" class="workspace" hidden>
     <section class="panel editor-panel"><div class="panel-heading"><h1>简历编辑器</h1><div class="heading-actions"><button id="modules" class="text-button" type="button">模块管理</button><button id="settings" class="text-button" type="button">样式设置</button></div></div>
@@ -29,32 +28,26 @@
       <div id="editor-error" class="error-box" role="alert" hidden></div><div id="conflict-actions" class="conflict-actions" hidden><button id="reload" class="button" type="button">丢弃本页草稿并重新载入</button><button id="conflict-copy" class="button" type="button">将本页草稿另存副本</button></div>
       <footer class="panel-footer"><div id="save-status" class="save-indicator" role="status"></div><button id="save" class="button primary" type="button">保存并预览</button></footer>
     </section>
-    <section class="panel preview-panel"><div class="panel-heading"><h2>简历预览</h2><span class="a4-label">PDF · A4</span></div><div id="preview-status" class="preview-state" role="status">尚未生成预览</div>
+    <section class="panel preview-panel"><div class="panel-heading"><h2>简历预览</h2><div class="heading-actions"><span class="a4-label">PDF · A4</span><a id="open-pdf" class="text-button" target="_blank" rel="noopener" hidden>浏览器打开</a></div></div><div id="preview-status" class="preview-state" role="status">尚未生成预览</div>
       <div id="pdf-toolbar" class="pdf-toolbar" hidden><button id="pdf-prev" type="button" class="text-button" aria-label="PDF 上一页">上一页</button><span id="pdf-page" role="status"></span><button id="pdf-next" type="button" class="text-button" aria-label="PDF 下一页">下一页</button><label>缩放 <select id="pdf-zoom"><option value="1">适合宽度</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label></div>
-      <div id="pdf-container" class="pdf-container"><div id="pdf-empty" class="pdf-empty"><span>PDF</span><h3>尚未生成预览</h3><p>填写内容后点击“保存并预览”。</p></div><div id="pdf-pages" aria-label="简历 PDF 预览" hidden></div><p id="pdf-render-error" role="alert" hidden></p></div>
-      <div class="viewer-help">预览与导出的 PDF 内容一致。<a id="open-pdf" target="_blank" rel="noopener" hidden>浏览器打开</a></div>
+      <div id="pdf-container" class="pdf-container"><div id="pdf-empty" class="pdf-empty"><span>PDF</span><h3>尚未生成预览</h3></div><div id="pdf-pages" aria-label="简历 PDF 预览" hidden></div><p id="pdf-render-error" role="alert" hidden></p></div>
       <footer class="panel-footer preview-footer"><button id="old-export" class="text-button muted" type="button" disabled>导出上次成功版本</button><div class="footer-actions"><button id="backup" class="button" type="button">工程备份</button><button id="export" class="button primary" type="button" disabled>导出 PDF</button></div></footer>
     </section>
   </main>
   <dialog id="manage-dialog"><div class="dialog-heading"><h2 id="manage-title">新建简历</h2><button data-close="manage-dialog" class="icon-button" type="button" aria-label="关闭">×</button></div><form id="manage-form"><label class="field">简历名称<input id="manage-name" maxlength="80" required autocomplete="off"></label><label id="kind-field" class="field">开始方式<select id="kind"><option value="blank">空白简历</option><optgroup label="使用虚构示例"><option value="java">Java 开发参考简历</option><option value="algorithm">算法工程师参考简历</option><option value="testing">测试工程师参考简历</option></optgroup></select></label><label id="version-field" class="field" hidden>复制内容<select id="version"><option value="saved">已保存的内容</option><option value="draft">包含本页未保存修改的草稿</option></select></label><p id="manage-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="button" type="button" data-close="manage-dialog">取消</button><button id="manage-submit" class="button primary" type="submit">确认</button></div></form></dialog>
-  <dialog id="modules-dialog"><div class="dialog-heading"><h2>模块管理</h2><button data-close="modules-dialog" class="icon-button" type="button" aria-label="关闭">×</button></div><p>隐藏只影响 PDF，不删除内容；顺序与标题会自动保存。</p><div id="module-list"></div><div class="add-module"><label class="sr-only" for="module-kind">新增模块类型</label><select id="module-kind"><option value="education">教育经历</option><option value="employment">工作与实习</option><option value="project">项目经历</option><option value="skills">专业技能</option><option value="awards">获奖经历</option><option value="custom">自定义</option></select><button id="add-module" class="button" type="button">新增模块</button></div></dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-warning"><div class="dialog-heading"><h2 id="delete-title">删除简历</h2><button data-close="delete-dialog" class="icon-button" type="button" aria-label="关闭删除确认">×</button></div><p id="delete-name"></p><p id="delete-warning">删除后无法恢复。</p><p id="delete-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="button" data-close="delete-dialog" type="button">取消</button><button id="delete-confirm" class="button danger" type="button">确认删除</button></div></dialog>
+  <dialog id="modules-dialog"><div class="dialog-heading"><h2>模块管理</h2><button data-close="modules-dialog" class="icon-button" type="button" aria-label="关闭">×</button></div><div id="module-list"></div><div class="add-module"><label class="sr-only" for="module-kind">新增模块类型</label><select id="module-kind"><option value="education">教育经历</option><option value="employment">工作与实习</option><option value="project">项目经历</option><option value="skills">专业技能</option><option value="awards">获奖经历</option><option value="custom">自定义</option></select><button id="add-module" class="button" type="button">新增模块</button></div></dialog>
   <dialog id="settings-dialog" aria-labelledby="style-title">
     <div class="dialog-heading"><h2 id="style-title">简历样式</h2><button data-close="settings-dialog" class="icon-button" type="button" aria-label="关闭样式设置">×</button></div>
-    <p class="style-description">仅调整当前简历，修改后自动保存。点击“保存并预览”查看效果。</p>
-    <div id="style-fields"></div>
+    <div id="template-fields"></div><div id="style-fields"></div>
     <div class="style-footer"><button class="button" data-close="settings-dialog" type="button">返回编辑</button><button id="style-preview" class="button primary" type="button">保存并预览</button></div>
   </dialog>
   <dialog id="guide-dialog">
     <div class="dialog-heading"><h2>本地使用说明</h2><button data-close="guide-dialog" class="icon-button" type="button" aria-label="关闭">×</button></div>
-    <p>停下输入约 1 秒后自动保存。关闭页面前请确认显示“已保存到本机”；PDF 需要点击“保存并预览”更新。</p>
-    <p>正文框上方提供加粗、斜体、换行、黑点列表和编号列表按钮。先选中文字再设置加粗/斜体；列表作用于当前行或选中多行，再次点击取消。编辑区保留 Markdown 标记：**文字** 显示为粗体，行首“- ”在 PDF 中显示为黑点，不需要自己输入黑点字符。</p>
-    <p>同一条目中需要另起一行时，将光标放在两段内容之间，点击“换行”或按 Shift+Enter，不需要添加黑点。普通 Enter 是 Markdown 软换行，空一行用于分段。</p>
-    <p>快捷键：⌘/Ctrl+B 加粗，⌘/Ctrl+I 斜体，Shift+Enter 换行，⌘/Ctrl+Z 撤销，⌘/Ctrl+Shift+Z 重做。撤销/重做仅作用于当前正文框，切换模块后保留，刷新页面后清空；可在格式按钮未启用时继续手写 Markdown。</p>
-    <p>可以创建多份简历、复制旧版本、上传 PNG/JPEG 头像。工程备份包含已保存的内容和头像，导入始终创建新副本。</p>
-    <p>首次使用会提供 Java 开发、算法和测试三份虚构参考简历。可以直接编辑或删除，删除后不会因刷新或重启而恢复。若主动需要，可在“新建简历”中重新选择参考内容。</p>
-    <p>上传头像后可拖动、缩放或旋转，裁剪为 3:4 矩形；确认后保存，取消不替换原头像。“调整头像”基于当前已保存的图片，若要恢复裁掉的部分，请重新上传原图。</p>
-    <p>PDF 生成失败不会丢失已保存内容，仍可查看上次预览。导出上次成功版本需要确认，文件不包含之后的修改。</p>
-    <p>简历仅保存在这台电脑上，请勿删除应用数据，重要内容请定期导出工程备份。使用时请保持本地服务运行，退出服务后无法保存。</p>
+    <p>输入后自动保存；点击“保存并预览”更新 PDF。</p>
+    <p>正文支持 Markdown：**加粗**、*斜体*、列表。Shift+Enter 换行，空一行分段。</p>
+    <p>快捷键：⌘/Ctrl+B 加粗，⌘/Ctrl+I 斜体，⌘/Ctrl+Z 撤销，⌘/Ctrl+Shift+Z 重做。</p>
+    <p>工程备份包含内容和头像；导入会创建新副本。</p>
   </dialog>
   <dialog id="avatar-crop-dialog" aria-labelledby="crop-title" aria-describedby="crop-help">
     <div class="dialog-heading"><h2 id="crop-title">裁剪头像</h2><button id="crop-close" class="icon-button" type="button" aria-label="关闭头像裁剪">×</button></div>

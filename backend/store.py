@@ -8,7 +8,7 @@ import threading
 
 from backend.domain import AppError, expected, now, validate
 from platform_adapters.detect import get_adapter
-from scripts.check_contracts import attachment_path, json_bytes
+from core.contracts import attachment_path, json_bytes
 
 
 class Store:
@@ -38,11 +38,18 @@ class Store:
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
         version = self.db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0, 1):
+        if version not in (0, 1, 2):
             self.db.close()
             raise AppError(503, 'database_version', '数据版本高于当前程序，拒绝打开。')
         existing = self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='resumes'").fetchone()
         initial_examples = 'skipped-existing' if existing else 'pending'
+        migrate_assets = '''
+            INSERT OR IGNORE INTO assets(id,content)
+            SELECT json_extract(a.value,'$.id'), b.content
+            FROM revisions r, json_each(r.document,'$.attachments') a
+            JOIN blobs b ON b.sha256=json_extract(a.value,'$.sha256');
+            DROP TABLE blobs;
+        ''' if version == 1 else ''
         self.db.executescript(f'''
             BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS resumes(id TEXT PRIMARY KEY, revision INTEGER NOT NULL);
@@ -50,7 +57,7 @@ class Store:
                 resume_id TEXT NOT NULL REFERENCES resumes(id) ON DELETE CASCADE,
                 revision INTEGER NOT NULL, document TEXT NOT NULL,
                 PRIMARY KEY(resume_id,revision));
-            CREATE TABLE IF NOT EXISTS blobs(sha256 TEXT PRIMARY KEY, content BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY, content BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS jobs(
                 id TEXT PRIMARY KEY, resume_id TEXT NOT NULL, revision INTEGER NOT NULL,
                 build_key TEXT NOT NULL, status TEXT NOT NULL, error TEXT,
@@ -59,7 +66,8 @@ class Store:
             CREATE INDEX IF NOT EXISTS jobs_build ON jobs(build_key,status);
             CREATE TABLE IF NOT EXISTS app_metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             INSERT OR IGNORE INTO app_metadata VALUES('bundled_examples', '{initial_examples}');
-            PRAGMA user_version=1;
+            {migrate_assets}
+            PRAGMA user_version=2;
             COMMIT;
         ''')
         self.db.execute("UPDATE jobs SET status='failed',error='服务上次退出时任务未完成，请重新编译。' WHERE status IN ('queued','running')")
@@ -95,19 +103,19 @@ class Store:
         result = {}
         with self.lock:
             for item in document['attachments']:
-                row = self.db.execute('SELECT content FROM blobs WHERE sha256=?', (item['sha256'],)).fetchone()
+                row = self.db.execute('SELECT content FROM assets WHERE id=?', (item['id'],)).fetchone()
                 if row is None:
                     raise AppError(422, 'missing_asset', '头像数据不存在，请重新上传。')
                 result[attachment_path(item)] = bytes(row['content'])
         return result
 
-    def put_blobs(self, document, assets):
+    def put_assets(self, document, assets):
         validate(document, assets)
         for item in document['attachments']:
-            self.db.execute('INSERT OR IGNORE INTO blobs VALUES(?,?)', (item['sha256'], assets[attachment_path(item)]))
+            self.db.execute('INSERT OR IGNORE INTO assets VALUES(?,?)', (item['id'], assets[attachment_path(item)]))
 
     def _insert(self, document, assets):
-        self.put_blobs(document, assets)
+        self.put_assets(document, assets)
         self.db.execute('INSERT INTO resumes VALUES(?,?)', (document['id'], document['revision']))
         self.db.execute('INSERT INTO revisions VALUES(?,?,?)', (document['id'], document['revision'], json_bytes(document).decode()))
 
@@ -134,7 +142,7 @@ class Store:
             if any(document[key] != old[key] for key in ('id', 'revision', 'created_at', 'updated_at')):
                 raise AppError(422, 'immutable_fields', '标识、修订和时间由服务端管理。')
             assets = added_assets if added_assets is not None else self.assets(document)
-            self.put_blobs(document, assets)
+            self.put_assets(document, assets)
             if document == old:
                 return old
             saved = dict(document, revision=old['revision'] + 1, updated_at=max(now(), old['updated_at']))

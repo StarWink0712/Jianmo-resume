@@ -2,28 +2,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from experiments.m1.fonts import FONT_FILES, FONT_LICENSES, uses_bundled_fonts, verify_fonts
-from experiments.m1.render import PREAMBLE
-from experiments.m1.runtime import profile
-from scripts.check_contracts import ROOT
+from core.fonts import FONT_FILES, FONT_LICENSES, uses_bundled_fonts, verify_fonts
+from core.render import PREAMBLE
+from platform_adapters.macos import profile
+from core.contracts import ROOT
 
 
 class BundledFontTests(unittest.TestCase):
-    def test_vendored_fonts_and_original_license_match_pins(self):
+    def test_vendored_fonts_are_present(self):
         verify_fonts(ROOT / 'assets/fonts')
 
-    def test_missing_corrupt_or_missing_license_cannot_fall_back(self):
-        for name in [*FONT_FILES, *FONT_LICENSES]:
-            for corrupt in (True, False):
-                with self.subTest(name=name, corrupt=corrupt), tempfile.TemporaryDirectory() as temporary:
-                    root = Path(temporary)
-                    for entry in [*FONT_FILES, *FONT_LICENSES]:
-                        if entry != name:
-                            (root / entry).symlink_to(ROOT / 'assets/fonts' / entry)
-                    if corrupt:
-                        (root / name).write_bytes(b'corrupted font resource')
-                    with self.assertRaisesRegex(ValueError, 'Bundled font missing or damaged'):
-                        verify_fonts(root)
+    def test_missing_font_is_reported_without_hashing_files(self):
+        from unittest.mock import patch
+        with patch.object(Path, 'read_bytes', side_effect=AssertionError('unneeded file scan')):
+            verify_fonts(ROOT / 'assets/fonts')
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(ValueError, '缺少字体文件'):
+                verify_fonts(temporary)
 
     def test_renderer_uses_explicit_files_for_all_styles(self):
         self.assertEqual(PREAMBLE.count('Path=fonts/'), 2)

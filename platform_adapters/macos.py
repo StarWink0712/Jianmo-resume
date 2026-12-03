@@ -75,7 +75,7 @@ def profile(job, tex_root, extra_read=(), network=False, fonts_root=None):
         return '(literal ' + json.dumps(str(path), ensure_ascii=False) + ')'
 
     if fonts_root is None:
-        fonts_root = Path(__file__).resolve().parents[1] / '.m1-runtime/fonts'
+        fonts_root = Path(__file__).resolve().parents[1] / 'assets/fonts'
     fonts_root = Path(fonts_root)
     roots = ['/System', '/usr/lib', '/usr/share', '/private/var/db/dyld', tex_root, fonts_root, job]
     readable = '\n'.join('(subpath ' + json.dumps(str(Path(path).resolve()), ensure_ascii=False) + ')' for path in roots)

@@ -1,15 +1,11 @@
 """Shared TeX -> XDV -> PDF pipeline; all native execution is delegated."""
 
-import hashlib
 from pathlib import Path
 import time
 
-from experiments.m1.fonts import verify_fonts
+from core.fonts import verify_fonts
 from platform_adapters.detect import get_adapter
-from scripts.check_contracts import ROOT
-
-
-RUNTIME = ROOT / '.m1-runtime'
+from core.contracts import ROOT
 
 
 def tex_config(root):
@@ -24,7 +20,9 @@ def tex_config(root):
 def generate_format_at(job, tex_root, engine, fonts_root=None, adapter=None):
     adapter = adapter or get_adapter()
     adapter.CAPABILITIES.require_compilation()
-    job, tex_root = Path(job).resolve(), Path(tex_root).resolve()
+    job = Path(job).resolve()
+    # Keep the Windows drive alias used by the active compilation scope.
+    tex_root = Path(tex_root).absolute() if adapter.KEY == 'windows-x64' else Path(tex_root).resolve()
     adapter.private_directory(job)
     for name in ('home', 'empty', 'var', 'config', 'cache'):
         (job / name).mkdir(exist_ok=True)
@@ -47,13 +45,13 @@ def generate_format_at(job, tex_root, engine, fonts_root=None, adapter=None):
 
 
 def compile_tex(source, job, manifest, avatar=None, timeout=30, extra_read=(), openin='p', verbose=False,
-                fixture_outer_sandbox=False, limit_wrapper=None, adapter=None):
+                adapter=None):
     adapter = adapter or get_adapter()
     adapter.CAPABILITIES.require_compilation()
     if manifest.get('platform', adapter.KEY) != adapter.KEY:
         raise ValueError('Runtime platform does not match the compiler executor.')
     options = dict(avatar=avatar, timeout=timeout, extra_read=extra_read, openin=openin, verbose=verbose,
-                   fixture_outer_sandbox=fixture_outer_sandbox, limit_wrapper=limit_wrapper, adapter=adapter)
+                   adapter=adapter)
     if adapter.KEY == 'windows-x64':
         with adapter.compilation(manifest, job) as prepared:
             return _compile_tex(source, job, prepared, **options)
@@ -61,14 +59,14 @@ def compile_tex(source, job, manifest, avatar=None, timeout=30, extra_read=(), o
 
 
 def _compile_tex(source, job, manifest, avatar=None, timeout=30, extra_read=(), openin='p', verbose=False,
-                 fixture_outer_sandbox=False, limit_wrapper=None, adapter=None):
+                 adapter=None):
     job = Path(job).resolve()
     adapter.private_directory(job)
-    # Remove only this experiment's own known output before a repeat compile.
+    # Clear previous output when repeating a compile in the same job directory.
     for name in ('main.pdf', 'main.xdv', 'main.log', 'main.fls', 'main.aux', 'main.out'):
         (job / name).unlink(missing_ok=True)
     (job / 'main.tex').write_text(source, encoding='utf-8')
-    fonts_root = Path(manifest.get('fonts_root', RUNTIME / 'fonts')).resolve()
+    fonts_root = Path(manifest.get('fonts_root', ROOT / 'assets/fonts')).resolve()
     verify_fonts(fonts_root)
     adapter.prepare_fonts(job, fonts_root)
     if avatar is not None:
@@ -96,24 +94,15 @@ def _compile_tex(source, job, manifest, avatar=None, timeout=30, extra_read=(), 
                     'TEXFORMATS': manifest['formats_root'], 'MKTEXFMT': '0', 'OSFONTDIR': str(job / 'empty')})
     # Run the PDF driver directly: XeTeX's internal shell invocation breaks with spaces
     # in its executable path, even when a relative output-driver is explicitly supplied.
-    if fixture_outer_sandbox:
-        if adapter.KEY != 'darwin-arm64':
-            raise ValueError('Outer sandbox is only supported by the frozen macOS fixture harness.')
-        prefix = []
     command = prefix + [manifest['engine'], '-no-shell-escape', '-no-pdf',
                '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', '-recorder', 'main.tex']
-    # Only the fixed-fixture harness uses this: its outer OS sandbox/supervisor covers
-    # the frozen Python process and all descendants. macOS disallows nested sandbox_apply.
-    supervision = {'memory_limit_bytes': None, 'process_group': False} if fixture_outer_sandbox else {}
-    if limit_wrapper is not None:
-        supervision['limit_wrapper'] = limit_wrapper
     started = time.monotonic()
-    result = adapter.run_bounded(command, job, env, timeout, **supervision)
+    result = adapter.run_bounded(command, job, env, timeout)
     if result['returncode'] == 0 and (job / 'main.xdv').exists():
         driver = prefix + [manifest.get('driver', str(Path(manifest['engine']).parent / 'xdvipdfmx')), '-vv' if verbose else '-q',
                            '-E', '-o', 'main.pdf', 'main.xdv']
         conversion = adapter.run_bounded(driver, job, env, max(0, timeout - (time.monotonic() - started)),
-                                 log_name='driver-process.log', **supervision)
+                                 log_name='driver-process.log')
         engine_seconds = result['seconds']
         memory_key = 'peak_job_memory_bytes' if adapter.KEY == 'windows-x64' else 'peak_group_rss_bytes'
         peak_memory = max(result[memory_key], conversion[memory_key])
@@ -125,16 +114,3 @@ def _compile_tex(source, job, manifest, avatar=None, timeout=30, extra_read=(), 
                    'overfull_boxes': log.count('Overfull \\hbox'), 'underfull_boxes': log.count('Underfull \\hbox')})
     result['ok'] = result['returncode'] == 0 and result['pdf_exists'] and not result['missing_glyphs']
     return result
-
-
-def resource_manifest(job, tex_root, recorder='main.fls'):
-    files = set()
-    for line in (Path(job) / recorder).read_text(encoding='utf-8').splitlines():
-        if not line.startswith('INPUT '):
-            continue
-        path = Path(line[6:])
-        path = (Path(job) / path).resolve() if not path.is_absolute() else path.resolve()
-        if path.is_file() and path.is_relative_to(tex_root):
-            files.add(path)
-    return [{'path': path.relative_to(tex_root).as_posix(), 'bytes': path.stat().st_size,
-             'sha256': hashlib.sha256(path.read_bytes()).hexdigest()} for path in sorted(files)]

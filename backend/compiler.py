@@ -1,15 +1,13 @@
-import hashlib
 from pathlib import Path
 
 from backend.domain import AppError
 from core.resume_checks import compact, expected_text
 from core.tex_pipeline import compile_tex
-from experiments.m1.fonts import uses_bundled_fonts, verify_fonts
-from core.managed_runtime import compiler_manifest, digest, verify_runtime
-from experiments.m1.pdf_checks import ensure_unicode_maps, inspect_pdf
-from experiments.m1.render import render_resume, RenderError
+from core.fonts import uses_bundled_fonts, verify_fonts
+from core.managed_runtime import compiler_manifest, verify_runtime
+from core.pdf import ensure_unicode_maps, inspect_pdf
+from core.render import render_resume, RenderError
 from platform_adapters.detect import get_adapter
-from scripts.check_contracts import ROOT
 
 
 class Compiler:
@@ -18,16 +16,10 @@ class Compiler:
         self.adapter.CAPABILITIES.require_compilation()
         if no_sandbox and self.adapter.KEY != 'windows-x64':
             raise ValueError('--no-sandbox 仅支持 Windows x64。')
-        verify_runtime(runtime, no_sandbox=no_sandbox)
+        runtime_info = verify_runtime(runtime)
         self.root = Path(runtime).resolve()
         self.fonts_root = verify_fonts(self.root / 'tex/fonts')
-        inputs = [self.root / 'runtime.json', Path(__file__),
-                  ROOT / 'experiments/m1/render.py', ROOT / 'experiments/m1/managed.py',
-                  ROOT / 'experiments/m1/pdf_checks.py', ROOT / 'experiments/m1/fonts.py',
-                  ROOT / 'experiments/m1/style.py', ROOT / 'web/style-config.json',
-                  *sorted((ROOT / 'core').rglob('*.py')),
-                  *sorted((ROOT / 'platform_adapters').rglob('*.py'))]
-        self.fingerprint = hashlib.sha256((self.adapter.KEY + ''.join(digest(path) for path in inputs)).encode()).hexdigest()
+        self.fingerprint = self.adapter.KEY + ':' + runtime_info['version'] + ':renderer-2'
         self.manifest = compiler_manifest(self.root)
         self.manifest['no_sandbox'] = no_sandbox
 

@@ -175,21 +175,21 @@ assert blocked==2
             finally:
                 alias.rmdir()
 
-    def test_prototype_drive_is_removed_on_exception(self):
-        from scripts.probe_windows_engine import prototype_drive
+    def test_runtime_alias_is_removed_on_exception(self):
+        from platform_adapters.windows_paths import runtime_alias
         (self.job / 'marker').write_text('owned')
         with self.assertRaisesRegex(RuntimeError, 'test interruption'):
-            with prototype_drive(self.job) as mapped:
+            with runtime_alias(self.job) as mapped:
                 self.assertEqual((mapped / 'marker').read_text(), 'owned')
                 raise RuntimeError('test interruption')
         self.assertFalse((mapped / 'marker').exists())
 
     def test_handle_owned_aliases_allow_independent_outputs(self):
-        from scripts.probe_windows_engine import prototype_drive
+        from platform_adapters.windows_paths import runtime_alias
         with tempfile.TemporaryDirectory(dir=self.root) as other:
             (self.job / 'marker').write_text('first')
             (Path(other) / 'marker').write_text('second')
-            with prototype_drive(self.job) as first, prototype_drive(Path(other)) as second:
+            with runtime_alias(self.job) as first, runtime_alias(Path(other)) as second:
                 self.assertNotEqual(first, second)
                 self.assertEqual((first / 'marker').read_text(), 'first')
                 self.assertEqual((second / 'marker').read_text(), 'second')
@@ -210,34 +210,6 @@ assert blocked==2
             while (alias / 'marker').exists() and time.monotonic() < deadline:
                 time.sleep(.01)
             self.assertFalse((alias / 'marker').exists())
-
-    def image_policy(self):
-        from platform_adapters.windows_images import ImagePolicy
-        import hashlib
-        return ImagePolicy({path: hashlib.sha256(path.read_bytes()).hexdigest()
-                            for path in self.runtime.rglob('*') if path.suffix in ('.exe', '.dll', '.pyd')})
-
-    def test_dynamic_images_are_audited_with_hashes(self):
-        policy = self.image_policy()
-        result, log = self.run_probe("import ctypes;ctypes.WinDLL('version.dll');print('loaded')", image_policy=policy)
-        self.assertEqual(result['returncode'], 0, (result, log))
-        self.assertIn('version.dll', [item['name'] for item in result['loaded_images']])
-        self.assertTrue(all(len(item['sha256']) == 64 for item in result['loaded_images']))
-
-    def test_image_outside_runtime_is_stopped(self):
-        source = Path(self.native.system_directory()) / 'version.dll'
-        shutil.copyfile(source, self.job / 'unapproved.dll')
-        result, log = self.run_probe("import ctypes;ctypes.WinDLL('./unapproved.dll');print('must-not-run')",
-                                     image_policy=self.image_policy())
-        self.assertEqual(result['reason'], 'image_policy', (result, log))
-        self.assertNotIn('must-not-run', log)
-
-    def test_wrong_image_hash_is_stopped_before_execution(self):
-        policy = self.image_policy()
-        policy.pinned[os.path.normcase(str(self.runtime / 'python.exe'))] = '0' * 64
-        result, log = self.run_probe("print('must-not-run')", image_policy=policy)
-        self.assertEqual(result['reason'], 'image_policy', (result, log))
-        self.assertNotIn('must-not-run', log)
 
     def test_hardlink_cannot_change_external_acl(self):
         external = self.root / 'hardlink-secret'

@@ -42,7 +42,7 @@ class WindowsStartupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             with patch.object(native, 'CreateProfile', return_value=-2147024891), \
-                    patch('scripts.probe_windows_engine.run') as engine, \
+                    patch('scripts.install_windows_runtime.prepare_support') as engine, \
                     self.assertRaisesRegex(native.AppContainerAccessDenied, '0x80070005.*安装前检查'):
                 install_windows_runtime.install(root / 'install', root / 'cache')
             engine.assert_not_called()

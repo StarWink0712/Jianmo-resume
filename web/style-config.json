@@ -1,4 +1,10 @@
 {
+  "templates": [
+    {"id": "cn-single-column", "version": "0.1.0", "name": "经典单栏", "description": "居中页眉与分隔线，适合技术岗位。"},
+    {"id": "business-single-column", "version": "0.1.0", "name": "商务单栏", "description": "左对齐、黑白排版，职位与机构分行。"},
+    {"id": "modern-single-column", "version": "0.1.0", "name": "现代简约", "description": "短强调线与侧边标记，层级清楚。"},
+    {"id": "academic-cv", "version": "0.1.0", "name": "学术多页", "description": "适合科研与论文，含续页页眉和页码。"}
+  ],
   "defaults": {
     "version": 3,
     "paper": "a4",

@@ -5,7 +5,7 @@ import zipfile
 import zlib
 
 from backend.domain import AppError, validate
-from scripts.check_contracts import json_bytes, make_manifest, read_json, validate_backup
+from core.contracts import json_bytes, make_manifest, read_json, validate_backup
 
 
 MAX_ARCHIVE = 25 * 1024**2
@@ -58,4 +58,4 @@ def import_backup(content):
             validate(document, files)
             return document, files
     except (ValueError, KeyError, TypeError, UnicodeError, RecursionError, zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError) as error:
-        raise AppError(422, 'invalid_backup', '备份结构、版本、附件或校验不正确，未导入任何内容。') from error
+        raise AppError(422, 'invalid_backup', '备份结构、版本或附件不正确，未导入任何内容。') from error

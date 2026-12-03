@@ -45,8 +45,7 @@
             "additionalProperties": false,
             "required": [
               "path",
-              "byte_size",
-              "sha256"
+              "byte_size"
             ],
             "properties": {
               "path": {
@@ -58,8 +57,7 @@
                 "maximum": 2097152
               },
               "sha256": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$"
+                "type": "string"
               }
             }
           },
@@ -69,8 +67,7 @@
             "required": [
               "path",
               "attachment_id",
-              "byte_size",
-              "sha256"
+              "byte_size"
             ],
             "properties": {
               "path": {
@@ -89,8 +86,7 @@
                 "maximum": 5242880
               },
               "sha256": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$"
+                "type": "string"
               }
             }
           }

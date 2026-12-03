@@ -1,8 +1,4 @@
-"""Import gate, runnable on both hosts without TeX or native compiler execution.
-
-Blocking macOS-only APIs on a Mac catches transitive imports, but is not native
-Windows acceptance. Run this script again with Windows Python during stage D.
-"""
+"""Check that shared modules import without platform-specific APIs."""
 
 import importlib
 import importlib.abc
@@ -12,12 +8,9 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN = {'fcntl', 'resource', 'platform_adapters.macos',
-             'experiments.m1.run', 'experiments.m1.runtime',
-             'experiments.m1.build_runtime', 'experiments.m1.validate_managed',
-             'experiments.m1.packaged_cli'}
+FORBIDDEN = {'fcntl', 'resource', 'platform_adapters.macos'}
 MODULES = ('backend.compiler', 'backend.service', 'backend.store', 'backend.app', 'backend.__main__',
-           'scripts.light_runtime', 'core.resume_checks', 'core.tex_checks', 'core.tex_pipeline',
+           'scripts.light_runtime', 'core.resume_checks', 'core.render', 'core.tex_pipeline',
            'platform_adapters.contracts', 'platform_adapters.detect', 'platform_adapters.windows',
            'core.managed_runtime', 'core.runtime_install', 'core.runtime_manifest', 'scripts.bootstrap',
            'scripts.install_windows_runtime')
@@ -26,7 +19,7 @@ MODULES = ('backend.compiler', 'backend.service', 'backend.store', 'backend.app'
 class ImportGate(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname in FORBIDDEN:
-            raise ModuleNotFoundError('Forbidden platform/experiment dependency: ' + fullname, name=fullname)
+            raise ModuleNotFoundError('Forbidden platform dependency: ' + fullname, name=fullname)
         return None
 
 
@@ -52,7 +45,7 @@ def main():
             raise RuntimeError('Unexpected modules: ' + ', '.join(sorted(leaked)))
     finally:
         sys.meta_path.remove(gate)
-    print(f'PASS: {len(MODULES)} production/shared modules imported with a non-UTF-8 default and without macOS APIs or experiment runners.')
+    print(f'PASS: {len(MODULES)} production/shared modules imported with a non-UTF-8 default and without macOS APIs.')
 
 
 if __name__ == '__main__':
